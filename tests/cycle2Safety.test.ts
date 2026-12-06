@@ -283,12 +283,12 @@ describe('Ciclo 2 — Segurança Viária, Emergências Avançadas, Guincho & Cic
     // 1. Private car maintenance & renewal retiring Era-0 vintage car
     const hhMaint = C.newHousehold(home.id, 1);
     hhMaint.car = true; hhMaint.carLoc = home.id; hhMaint.carWear = 0.55; hhMaint.carAge = 5; hhMaint.carVariant = 2; hhMaint.money = 600;
-    const c1 = C.add({ age: 30, hh: hhMaint.id });
+    const c1 = C.add({ age: 50, hh: hhMaint.id });
     hhMaint.members.push(c1);
 
     const hhRenew = C.newHousehold(home.id, 1);
     hhRenew.car = true; hhRenew.carLoc = home.id; hhRenew.carWear = 0.30; hhRenew.carAge = 20; hhRenew.carVariant = 0; hhRenew.money = 2000;
-    const c2 = C.add({ age: 35, hh: hhRenew.id });
+    const c2 = C.add({ age: 52, hh: hhRenew.id });
     hhRenew.members.push(c2);
 
     // 2. Public bus line aging, maintenance & gradual renewal on depot return

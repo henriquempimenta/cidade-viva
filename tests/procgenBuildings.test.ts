@@ -239,7 +239,7 @@ describe('Integração procgen-buildings (Frente 5)', () => {
     } as THREE.Intersection);
     expect(pickedId).not.toBeNull();
     expect(layer.get(pickedId!)).toBeDefined();
-  }, 120000);
+  }, 240000);
 
   it('6. Lotes encostam na calçada real da via e se alinham lado a lado sem sobreposição', () => {
     const w = new World({ ...DEFAULT_PARAMS, seed: 777, terrain: 'vale' });

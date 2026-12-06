@@ -40,6 +40,7 @@ export interface Building {
   progress: number;
   buildSecs: number;
   edge: number; edgeT: number; side: number;
+  neighbors?: { left: boolean; right: boolean };
   access: number;
   alive: boolean;
   abandoned: boolean;
@@ -140,7 +141,8 @@ export class Buildings {
     this.computeCapacity(b);
     this.list.push(b);
     this.byId.set(id, b);
-    this.occ.markRect(b.x, b.z, b.angle, b.w + 2, b.d + 2, OCC_BUILD, id);
+    this.occ.markRect(b.x, b.z, b.angle, b.w, b.d, OCC_BUILD, id);
+    this.syncNeighborsNear(b);
     this.clearTrees(b);
     if (!opts.instant) this.underConstruction.add(id);
     this.dirty.add(id);
@@ -232,7 +234,8 @@ export class Buildings {
     this.byId.delete(b.id);
     const i = this.list.indexOf(b);
     if (i >= 0) this.list.splice(i, 1);
-    this.occ.markRect(b.x, b.z, b.angle, b.w + 2, b.d + 2, OCC_FREE);
+    this.occ.markRect(b.x, b.z, b.angle, b.w, b.d, OCC_FREE);
+    this.syncNeighborsNear(b, true);
     this.underConstruction.delete(b.id);
     this.dirty.delete(b.id);
     this.removed.push(b.id);
@@ -242,9 +245,43 @@ export class Buildings {
     this.occ.markRect(x, z, a, w, d, OCC_RESERVED);
   }
 
+  /** Recompute left/right street-facing touching neighbor flags for `b` and any adjacent lots on the same `(edge, side)`. */
+  private syncNeighborsNear(b: Building, removed = false) {
+    if (b.edge < 0 || b.side === 0) return;
+    const affected: Building[] = removed ? [] : [b];
+    const ca = Math.cos(b.angle), sa = Math.sin(b.angle);
+    for (const o of this.list) {
+      if (!o.alive || o.id === b.id || o.edge !== b.edge || o.side !== b.side) continue;
+      const dx = o.x - b.x, dz = o.z - b.z;
+      const du = Math.abs(dx * ca + dz * sa);
+      if (du <= (b.w + o.w) * 0.5 + 1.8) affected.push(o);
+    }
+    for (const t of affected) {
+      let left = false, right = false;
+      const tca = Math.cos(t.angle), tsa = Math.sin(t.angle);
+      const sign = t.side === -1 ? 1 : -1;
+      for (const o of this.list) {
+        if (!o.alive || o.id === t.id || o.edge !== t.edge || o.side !== t.side) continue;
+        const dx = o.x - t.x, dz = o.z - t.z;
+        const du = dx * tca + dz * tsa;
+        const dv = Math.abs(-dx * tsa + dz * tca);
+        if (dv > Math.max(t.d, o.d) * 0.65) continue;
+        if (Math.abs(du) <= (t.w + o.w) * 0.5 + 1.2) {
+          if (du * sign > 0) right = true;
+          else left = true;
+        }
+      }
+      const prev = t.neighbors;
+      if (!prev || prev.left !== left || prev.right !== right) {
+        t.neighbors = { left, right };
+        if (t.id !== b.id) this.dirty.add(t.id);
+      }
+    }
+  }
+
   view(b: Building): BuildingView {
     return {
-      id: b.id, kind: b.kind, level: b.level, wealth: b.wealth, x: b.x, z: b.z, y: b.y, angle: b.angle, w: b.w, d: b.d,
+      id: b.id, kind: b.kind, level: b.level, wealth: b.wealth, x: b.x, z: b.z, y: b.y, angle: b.angle, side: b.side, district: b.district, neighbors: b.neighbors, w: b.w, d: b.d,
       floors: b.floors, height: b.height, era: b.era, seed: b.seed, state: b.state, progress: b.progress,
       abandoned: b.abandoned, decay: Math.floor(b.decay * 4) / 4, stalled: b.stalledUntil >= 0, squatted: b.squatted, fire: b.fire, name: b.name, variant: b.variant, heritage: b.heritage, garbage: b.garbage,
     };

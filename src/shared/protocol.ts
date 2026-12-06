@@ -9,6 +9,12 @@ export interface BuildingView {
   wealth: number; // 0 low .. 2 high
   x: number; z: number; y: number;
   angle: number;
+  /** Which side of the parent road edge this lot sits on (+1 or -1; 0 for off-road). Determines true street-facing front. */
+  side?: number;
+  /** District index (0..N) for neighborhood-coherent architectural style selection. */
+  district?: number;
+  /** Adjacent touching buildings along the same street (in street-facing local ±X frame). */
+  neighbors?: { left?: boolean; right?: boolean };
   w: number; d: number;
   floors: number;
   height: number;

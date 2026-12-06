@@ -47,12 +47,13 @@ export class Occupancy {
     return true;
   }
 
-  rectFree(cx: number, cz: number, angle: number, w: number, d: number, allowRoad = false): boolean {
+  rectFree(cx: number, cz: number, angle: number, w: number, d: number, allowRoad = false, allowBuild = false): boolean {
     return this.forRect(cx, cz, angle, w, d, (k) => {
       if (k < 0) return false;
       const g = this.grid[k];
       if (g === OCC_FREE) return;
       if (allowRoad && g === OCC_ROAD) return;
+      if (allowBuild && g === OCC_BUILD) return;
       return false;
     });
   }

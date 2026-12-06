@@ -1,6 +1,7 @@
 import { MeshBuilder, SURF, finalizeAsset, type AssetDetail } from '../render/meshKit';
 import { VEHICLE_PRESETS, buildVehicle } from '../render/vehicleGeom';
 import { RAIL_PRESETS, buildRailCar } from '../render/railGeom';
+import { BUILDING_SHOWCASE_SPECS, buildProcgenWorkbenchAsset } from '../render/buildingAdapter';
 import {
   BIKE_COLORS,
   LUGGAGE_COLORS,
@@ -160,12 +161,32 @@ const railFamily: WorkbenchFamily = {
   })),
 };
 
+/** Parametric Procedural Buildings family (Frente 5): 12 showcase specs across eras, zones, styles & 3-tier LOD. */
+const buildingsFamily: WorkbenchFamily = {
+  id: 'buildings',
+  title: 'Edificações Procedurais (Frente 5 — LOD)',
+  description: 'Edifícios residenciais, comerciais, escritórios e industriais gerados por procgen-buildings (94 arquétipos, 8 estilos, 3 níveis de LOD).',
+  triangleBudget: 12000,
+  heroVariants: ['res-era0-house', 'res-era2-tower', 'com-street-shop', 'off-artdeco', 'off-financial', 'ind-factory-i40'],
+  lodCompareVariants: ['res-era1-eu', 'res-era2-tower', 'com-hotel-high', 'off-artdeco', 'ind-factory-era1', 'ind-farm'],
+  lodHint: 'Distâncias na cidade: LOD0 < 135m | LOD1 135–310m | LOD2 > 310m',
+  variants: () => BUILDING_SHOWCASE_SPECS.map((spec) => ({
+    id: spec.id,
+    label: spec.label,
+    category: spec.category,
+    defaultColor: 0xffffff,
+    swatches: [0xffffff],
+    build: (detail?: AssetDetail) => buildProcgenWorkbenchAsset(spec, detail),
+  })),
+};
+
 /** Central registry of all 3D asset families available in the Workbench. */
 export const WORKBENCH_FAMILIES: WorkbenchFamily[] = [
   kitFamily,
   vehiclesFamily,
   peopleFamily,
   railFamily,
+  buildingsFamily,
 ];
 
 /** Strict family lookup without silent fallback (returns null for unknown or empty IDs). */

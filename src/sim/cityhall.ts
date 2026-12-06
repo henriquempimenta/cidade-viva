@@ -1,5 +1,6 @@
 import { KINDS } from '../shared/catalog';
 import { RoadClass } from '../shared/constants';
+import { edgeOuterWidth } from '../shared/roadGeom';
 import type { FieldName } from '../shared/catalog';
 import { clamp } from '../shared/rng';
 import type { Building, Candidate, Decision } from './buildings';
@@ -113,10 +114,16 @@ export class CityHall {
       B.debt += loan; B.money += loan;
       this.book('Empréstimo contratado', loan);
       w.events.emit('loan', w.center.x, w.center.z, 0.3, `Prefeitura contrai empréstimo de $${Math.round(loan).toLocaleString('pt-BR')}`, { headline: w.rng.chance(0.4) ? 'Prefeitura recorre a empréstimo para manter investimentos' : undefined });
-    } else if (B.money > 20000 && B.debt > 0) {
-      const pay = Math.min(B.debt, B.money - 15000);
-      B.debt -= pay; B.money -= pay;
-      if (pay > 0) this.book('Amortização da dívida', -pay);
+    } else if (B.debt > 0 && B.money > 1500) {
+      // Steady daily debt service (e.g. expropriation indemnities paid down over time) + extra prepayment when cash-rich
+      const extra = B.money > 20000 ? B.money - 15000 : 0;
+      const steady = Math.min(B.debt, Math.max(20, B.debt * 0.015), Math.max(0, B.money - 1000));
+      const pay = Math.min(B.debt, Math.max(steady, extra));
+      if (pay > 0) {
+        B.debt -= pay;
+        B.money -= pay;
+        this.book('Amortização da dívida', -pay);
+      }
     }
   }
 
@@ -356,15 +363,35 @@ export class CityHall {
   private pave(dirt: import('./roads').REdge[]): boolean {
     const w = this.w;
     let n = 0;
+    const paved: import('./roads').REdge[] = [];
     for (const e of dirt.slice(0, 4)) {
+      const a = w.roads.nodes[e.a], b = w.roads.nodes[e.b];
+      const newOuter = edgeOuterWidth({ cls: RoadClass.Local, lanes: 1, oneway: e.oneway }) + 0.05;
+      const blocking = w.buildingsInCorridor(a.x, a.z, b.x, b.z, newOuter, 6, 6);
+      if (blocking.some((bl) => bl.def.public || bl.heritage || bl.def.cat === 'landmark')) continue;
+      let indemnity = 0;
+      for (const bl of blocking) indemnity += w.upgrades.expropriationIndemnity(bl);
+      const debtCeiling = 8000 + w.population * 3;
+      if (indemnity > 0 && w.budget.debt + indemnity > debtCeiling) continue;
+      for (const bl of blocking) {
+        bl.pendingRebuild = undefined;
+        w.evict(bl);
+        w.buildings.demolish(bl);
+      }
+      if (indemnity > 0) {
+        w.budget.debt += indemnity;
+        this.book(`Indenização por desapropriação na pavimentação (${blocking.length} imóveis em ${e.name})`, -indemnity);
+      }
       e.upgrading = true;
       e.upgradeTo = { cls: RoadClass.Local, lanes: 1 };
       e.workP = 0;
+      w.roads.rasterize(e);
       w.roadWorks.set(e.id, { motive: 'Pavimentação', speed: 0.5, kind: 'upgrade' });
+      paved.push(e);
       n++;
     }
     if (n) {
-      const e = dirt[0], a = w.roads.nodes[e.a];
+      const e = paved[0], a = w.roads.nodes[e.a];
       w.events.emit('road_upgrade', a.x, a.z, 0.35, `Pavimentação de ${n} trechos de terra`, { entity: { kind: 'edge', id: e.id }, ref: e.id });
     }
     return n > 0;

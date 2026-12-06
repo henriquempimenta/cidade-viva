@@ -27,6 +27,21 @@ export function edgeHalfWidth(e: RoadWidthLike): number {
   return (lanes * LANE_WIDTH * dirs) / 2 + median / (e.oneway ? 2 : 1) + 0.4;
 }
 
+/**
+ * Outer half-width of the complete street corridor (carriageway + urban sidewalk verge).
+ * Dirt roads reserve the same SIDEWALK_WIDTH verge as Local streets so future paving never
+ * encroaches on preexisting flush lots. Mid-upgrade edges reserve their wider target corridor.
+ */
+export function edgeOuterWidth(
+  e: RoadWidthLike & { upgrading?: boolean; upgradeTo?: Partial<RoadWidthLike> },
+): number {
+  const cls = e.upgrading && e.upgradeTo?.cls !== undefined ? Math.max(e.cls, e.upgradeTo.cls) : e.cls;
+  const lanes = e.upgrading && e.upgradeTo?.lanes !== undefined ? Math.max(e.lanes, e.upgradeTo.lanes) : e.lanes;
+  const oneway = e.upgrading && e.upgradeTo?.oneway !== undefined ? e.upgradeTo.oneway : e.oneway;
+  const base = edgeHalfWidth({ cls, lanes, oneway }) + SIDEWALK_WIDTH;
+  return cls === RoadClass.Highway ? Math.max(15, base) : base;
+}
+
 /** Lateral distance from road centerline to the center of the urban sidewalk ([hw, hw + 2.6]). */
 export function sidewalkCenterOffset(e: RoadWidthLike): number {
   return edgeHalfWidth(e) + SIDEWALK_CENTER;

@@ -1,7 +1,7 @@
 import { HOUR_SECONDS, LOT_SETBACK, ROAD_HALF_WIDTH, ROAD_LANES, ROAD_SPEED, RoadClass } from '../shared/constants';
 import {
-  computeUrbanSidewalkSet, edgeHalfWidth, nodeRenderRadius, sampleRoadSurfaceY, sampleUnderpassY,
-  UNDERPASS_DEPTH, UNDERPASS_FLAT_HALF, UNDERPASS_HALF_LEN,
+  computeUrbanSidewalkSet, edgeHalfWidth, edgeOuterWidth, nodeRenderRadius, sampleRoadSurfaceY, sampleUnderpassY,
+  SIDEWALK_WIDTH, UNDERPASS_DEPTH, UNDERPASS_FLAT_HALF, UNDERPASS_HALF_LEN,
 } from '../shared/roadGeom';
 import type { EdgeView, NodeView } from '../shared/protocol';
 import { MinHeap } from './heap';
@@ -353,7 +353,7 @@ export class RoadNetwork {
 
   rasterize(e: REdge) {
     const a = this.nodes[e.a], b = this.nodes[e.b];
-    const hw = e.cls === RoadClass.Highway ? 14 : LOT_SETBACK - 1;
+    const hw = edgeOuterWidth(e);
     if (e.deck !== undefined) {
       // a bypass rides over/under an existing street; a hill bore only claims its open approaches
       if (e.deck >= 0) return;
@@ -495,6 +495,15 @@ export class RoadNetwork {
     e1.busLane = e2.busLane = busLane;
     e1.wear = e2.wear = e.wear;
     e1.sentWear = e2.sentWear = e.sentWear;
+    e1.locked = e2.locked = e.locked;
+    if (e.upgrading && e.upgradeTo) {
+      e1.upgrading = e2.upgrading = true;
+      e1.upgradeTo = { ...e.upgradeTo };
+      e2.upgradeTo = { ...e.upgradeTo };
+      e1.workP = e2.workP = e.workP;
+      this.rasterize(e1);
+      this.rasterize(e2);
+    }
     e1.volume = [...e.volume] as [number, number]; e2.volume = [...e.volume] as [number, number];
     e1.vcHistory = [...e.vcHistory]; e2.vcHistory = [...e.vcHistory];
     this.onSplit?.(e, e1, e2, t);
@@ -654,13 +663,14 @@ export class RoadNetwork {
     }
     // 5. the railway is a barrier: few, square, well-spaced crossings
     if (this.railCheck) { const why = this.railCheck(ax, az, bx, bz, cls); if (why) return fail(plan, why); }
-    // 6. corridor free of buildings
+    // 6. corridor free of buildings (use exact rendered carriageway + sidewalk corridor width)
     // junction ends skip the area already paved by the street they join; a free dead end is checked to its tip
     const joinsB = plan.toNode >= 0 || !!plan.split;
-    const fr = this.occ.segFree(ax, az, bx, bz, ROAD_HALF_WIDTH[cls] + 1.5, from ? 8 : 0, joinsB ? 8 : 0);
+    const corridorHalfW = edgeOuterWidth({ cls, lanes: ROAD_LANES[cls], oneway: 0 }) + 0.1;
+    const fr = this.occ.segFree(ax, az, bx, bz, Math.max(ROAD_HALF_WIDTH[cls] + 1.5, corridorHalfW - 0.5), from ? 8 : 0, joinsB ? 8 : 0);
     if (!fr.ok) return fail(plan, 'edificações no caminho');
     // continuous geometric check against the real footprints (the raster only samples cell centres)
-    if (this.footprintCheck) { const hit = this.footprintCheck(ax, az, bx, bz, ROAD_HALF_WIDTH[cls] + 0.5, from ? 6 : 0, joinsB ? 6 : 0); if (hit) return fail(plan, 'edificações no caminho'); }
+    if (this.footprintCheck) { const hit = this.footprintCheck(ax, az, bx, bz, corridorHalfW, from ? 6 : 0, joinsB ? 6 : 0); if (hit) return fail(plan, 'edificações no caminho'); }
     plan.ok = true;
     plan.cost = len * (cls + 1) * 0.12 + water * 8 + grade * len * 2;
     return plan;

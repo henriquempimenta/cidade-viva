@@ -1,7 +1,7 @@
 import { segRectDist } from './geom';
 import { KINDS } from '../shared/catalog';
 import { DAY_SECONDS, DAYS_PER_SEASON, DAYS_PER_YEAR, ERA_POP, ERAS, HOUR_SECONDS, ROAD_HALF_WIDTH, RoadClass, SEASONS } from '../shared/constants';
-import { edgeHalfWidth, sampleEdgePts } from '../shared/roadGeom';
+import { edgeHalfWidth, edgeOuterWidth, sampleEdgePts } from '../shared/roadGeom';
 import type { SimParams } from '../shared/params';
 import type { BuildingView, EdgeView, NodeView, RailEdgeView, WorldDiff, WorldInit } from '../shared/protocol';
 import { RNG, clamp } from '../shared/rng';
@@ -163,7 +163,25 @@ export class World {
   dateLabel() { return `Ano ${this.year} · ${SEASONS[this.season]}`; }
 
   siteCtx(): SiteContext {
-    return { terrain: this.terrain, roads: this.roads, occ: this.occ, fields: this.fields, rng: this.rng, params: this.params, center: this.center, cityRadius: this.cityRadius, bribe: this.integrity ? (x, z) => this.integrity.bribe(x, z) : undefined };
+    return { terrain: this.terrain, roads: this.roads, occ: this.occ, fields: this.fields, rng: this.rng, params: this.params, buildings: this.buildings, center: this.center, cityRadius: this.cityRadius, bribe: this.integrity ? (x, z) => this.integrity.bribe(x, z) : undefined };
+  }
+
+  /** Return all alive, non-demolishing buildings whose oriented footprint intersects a road corridor `(ax,az)->(bx,bz)` of half-width `hw`. */
+  buildingsInCorridor(ax: number, az: number, bx: number, bz: number, hw: number, trimA = 6, trimB = 6): Building[] {
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len <= trimA + trimB) return [];
+    const ux = (bx - ax) / len, uz = (bz - az) / len;
+    const x0 = ax + ux * trimA, z0 = az + uz * trimA, x1 = bx - ux * trimB, z1 = bz - uz * trimB;
+    const r = this.occ.segRect(x0, z0, x1, z1, hw + 10);
+    const out: Building[] = [];
+    for (const id of this.occ.ownersInRect(r.cx, r.cz, r.angle, r.w + 16, r.d)) {
+      const b = this.buildings.byId.get(id);
+      if (!b || !b.alive || b.state === 'demolishing') continue;
+      if (segRectDist(x0 - b.x, z0 - b.z, x1 - b.x, z1 - b.z, Math.cos(b.angle), Math.sin(b.angle), b.w / 2, b.d / 2) < hw) {
+        out.push(b);
+      }
+    }
+    return out;
   }
 
   // ---------------- founding ----------------
@@ -411,6 +429,24 @@ export class World {
       this.traffic.splitEdge(o, e1, e2, t);
       this.transitSys?.onEdgeSplit(o, e1, e2, t);
       this.incidents?.onEdgeSplit(o, e1, e2, t);
+      // Preserve active road upgrades/works across both halves of a split edge so expropriated widening is never dropped
+      const rw = this.roadWorks.get(o.id);
+      if (rw) {
+        this.roadWorks.delete(o.id);
+        this.roadWorks.set(e1.id, { ...rw });
+        this.roadWorks.set(e2.id, { ...rw });
+      }
+      // Keep street-side building references aligned with the new half-edge ids
+      for (const b of this.buildings.list) {
+        if (!b.alive || b.edge !== o.id) continue;
+        if (b.edgeT <= t) {
+          b.edge = e1.id;
+          b.edgeT = t > 1e-6 ? b.edgeT / t : 0;
+        } else {
+          b.edge = e2.id;
+          b.edgeT = 1 - t > 1e-6 ? (b.edgeT - t) / (1 - t) : 0;
+        }
+      }
     };
     this.roads.onRemove = (eid) => {
       this.incidents?.onEdgeRemoved(eid);
@@ -1042,6 +1078,10 @@ export class World {
       if (w.kind === 'upgrade') e.workP = Math.min(1, e.workP + rate); else e.progress = Math.min(1, e.progress + rate);
       this.roads.dirtyEdges.add(id);
       if ((w.kind === 'upgrade' ? e.workP : e.progress) >= 1) {
+        if (w.kind === 'upgrade' && this.hasDemolishingInCorridor(e)) {
+          e.workP = 0.99;
+          continue;
+        }
         this.roadWorks.delete(id);
         if (w.kind === 'upgrade') this.finishUpgrade(e);
         else {
@@ -1059,10 +1099,37 @@ export class World {
 
   startRebuild(old: Building) {
     const r = old.pendingRebuild!;
+    // Never rebuild into a street corridor that is widening or already wider than the old setback
+    const ca = Math.cos(old.angle), sa = Math.sin(old.angle);
+    for (const e of this.roads.edgesNear(old.x, old.z, Math.max(old.w, old.d) + 22)) {
+      if (!e.alive || e.tunnel || (e.deck !== undefined && e.deck >= 0)) continue;
+      const minClear = edgeOuterWidth(e) - 0.05;
+      const p = e.pts;
+      for (let k = 0; k + 5 < p.length; k += 3) {
+        if (segRectDist(p[k] - old.x, p[k + 2] - old.z, p[k + 3] - old.x, p[k + 5] - old.z, ca, sa, old.w * 0.5, old.d * 0.5) < minClear) {
+          old.pendingRebuild = undefined;
+          return;
+        }
+      }
+    }
     const c: Candidate = { x: old.x, z: old.z, angle: old.angle, edge: old.edge, t: old.edgeT, side: old.side, access: old.access, offDist: 0, total: 0, terms: {} };
     const b = this.buildings.create(r.kind, c, { level: r.level, wealth: r.wealth, era: this.era, day: this.day, w: old.w, d: old.d, maxDensity: this.params.maxDensity, decision: r.decision, variant: r.variant });
     b.replaces = old.id;
     this.onBuildingStarted(b);
+  }
+
+  private hasDemolishingInCorridor(e: REdge): boolean {
+    if (!this.buildings.demolishing.length) return false;
+    const a = this.roads.nodes[e.a], b = this.roads.nodes[e.b];
+    if (!a || !b) return false;
+    const outer = edgeOuterWidth(e) + 0.05;
+    for (const bl of this.buildings.demolishing) {
+      if (!bl.alive || bl.state !== 'demolishing') continue;
+      if (segRectDist(a.x - bl.x, a.z - bl.z, b.x - bl.x, b.z - bl.z, Math.cos(bl.angle), Math.sin(bl.angle), bl.w / 2, bl.d / 2) < outer) {
+        return true;
+      }
+    }
+    return false;
   }
 
   finishUpgrade(e: REdge) {
@@ -1072,6 +1139,7 @@ export class World {
     e.wear = 0;
     e.sentWear = 0;
     this.terraformRoadEdge(e);
+    this.roads.rasterize(e);
     this.roads.computePts(e);
     this.clearTreesForEdge(e);
     this.roads.updateNodeGeom(this.roads.nodes[e.a]);

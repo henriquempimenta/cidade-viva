@@ -1,9 +1,10 @@
 import { KINDS } from '../shared/catalog';
-import { LOT_SETBACK, ROAD_HALF_WIDTH, ROAD_LANES, RoadClass } from '../shared/constants';
+import { RoadClass } from '../shared/constants';
+import { edgeOuterWidth } from '../shared/roadGeom';
 import type { SimParams } from '../shared/params';
 import type { RNG } from '../shared/rng';
 import { clamp } from '../shared/rng';
-import type { Candidate } from './buildings';
+import type { Buildings, Candidate } from './buildings';
 import type { Fields } from './fields';
 import { segRectDist } from './geom';
 import type { Occupancy } from './occupancy';
@@ -23,16 +24,40 @@ export const TERM_LABELS: Record<string, string> = {
 
 export interface SiteContext {
   terrain: Terrain; roads: RoadNetwork; occ: Occupancy; fields: Fields; rng: RNG; params: SimParams;
+  buildings?: Buildings;
   center: { x: number; z: number };
   cityRadius: number;
   /** corruption at a location: share of the neighbours' rejection that gets waved through */
   bribe?: (x: number, z: number) => number;
 }
 
-/** Sample candidate lots along usable roads (and optionally off the network). */
+/** Exact 2D OBB-vs-OBB overlap test (Separating Axis Theorem) with small gap tolerance `pad`. */
+export function obbOverlap(
+  ax: number, az: number, aAng: number, aw: number, ad: number,
+  bx: number, bz: number, bAng: number, bw: number, bd: number,
+  pad = 0.08,
+): boolean {
+  const dx = bx - ax, dz = bz - az;
+  const maxR = (Math.hypot(aw, ad) + Math.hypot(bw, bd)) * 0.5 + pad;
+  if (dx * dx + dz * dz > maxR * maxR) return false;
+  const ca = Math.cos(aAng), sa = Math.sin(aAng);
+  const cb = Math.cos(bAng), sb = Math.sin(bAng);
+  const ahw = aw * 0.5 + pad * 0.5, ahd = ad * 0.5 + pad * 0.5;
+  const bhw = bw * 0.5 + pad * 0.5, bhd = bd * 0.5 + pad * 0.5;
+  const axes: [number, number][] = [[ca, sa], [-sa, ca], [cb, sb], [-sb, cb]];
+  for (const [ux, uz] of axes) {
+    const dist = Math.abs(dx * ux + dz * uz);
+    const ra = Math.abs(ca * ux + sa * uz) * ahw + Math.abs(-sa * ux + ca * uz) * ahd;
+    const rb = Math.abs(cb * ux + sb * uz) * bhw + Math.abs(-sb * ux + cb * uz) * bhd;
+    if (dist >= ra + rb) return false;
+  }
+  return true;
+}
+
+/** Sample candidate lots along usable roads (flush against sidewalks and snapping side-by-side to neighboring lots). */
 export function sampleSites(ctx: SiteContext, w: number, d: number, n: number, opts: { offRoad?: boolean; nearX?: number; nearZ?: number; nearR?: number; maxSlope?: number; minCls?: number; allowHighway?: boolean; informal?: boolean } = {}): Candidate[] {
-  const { roads, occ, terrain: T, rng } = ctx;
-  const edges = roads.edges.filter((e) => e.alive && e.progress >= 1 && !e.bridge && !e.elevated && e.deck === undefined && (opts.allowHighway || e.cls !== RoadClass.Highway) && (opts.minCls === undefined || e.cls >= opts.minCls));
+  const { roads, rng, buildings } = ctx;
+  const edges = roads.edges.filter((e) => e.alive && e.progress >= 1 && !e.upgrading && !e.bridge && !e.elevated && e.deck === undefined && (opts.allowHighway || e.cls !== RoadClass.Highway) && (opts.minCls === undefined || e.cls >= opts.minCls));
   const near = opts.nearX !== undefined ? edges.filter((e) => {
     const a = roads.nodes[e.a];
     return Math.hypot(a.x - opts.nearX!, a.z - opts.nearZ!) < (opts.nearR ?? 400);
@@ -40,20 +65,42 @@ export function sampleSites(ctx: SiteContext, w: number, d: number, n: number, o
   const pool = near.length ? near : edges;
   const out: Candidate[] = [];
   if (!pool.length) return out;
-  const tries = n * 4;
+
+  // Index existing buildings by `(edge, side)` once per call so new lots snap flush against neighboring lots
+  const byEdgeSide = new Map<number, { edgeT: number; w: number }[]>();
+  if (buildings && !opts.informal) {
+    for (const b of buildings.list) {
+      if (!b.alive || b.edge < 0 || b.side === 0) continue;
+      const k = b.edge * 2 + (b.side > 0 ? 1 : 0);
+      let arr = byEdgeSide.get(k);
+      if (!arr) { arr = []; byEdgeSide.set(k, arr); }
+      arr.push({ edgeT: b.edgeT, w: b.w });
+    }
+  }
+
+  const tries = n * 5;
   for (let i = 0; i < tries && out.length < n; i++) {
     const off = opts.offRoad && rng.chance(0.45);
     if (!off) {
       const e = pool[Math.floor(rng.next() * pool.length)];
       const a = roads.nodes[e.a], b = roads.nodes[e.b];
       if (e.len < w + 8) continue;
-      const margin = (w / 2 + 6) / e.len;
+      const margin = (w / 2 + 5) / e.len;
       if (margin >= 0.5) continue;
-      const t = rng.range(margin, 1 - margin);
       const side = rng.chance(0.5) ? 1 : -1;
+      const existing = byEdgeSide.get(e.id * 2 + (side > 0 ? 1 : 0));
+      let t = rng.range(margin, 1 - margin);
+      if (existing && existing.length && rng.chance(0.72)) {
+        // Snap flush against an existing neighbor's property line on the same street & side
+        const nb = existing[Math.floor(rng.next() * existing.length)];
+        const dir = rng.chance(0.5) ? 1 : -1;
+        const snapped = nb.edgeT + (dir * (nb.w * 0.5 + w * 0.5 + 0.15)) / e.len;
+        if (snapped >= margin && snapped <= 1 - margin) t = snapped;
+      }
       const ux = (b.x - a.x) / e.len, uz = (b.z - a.z) / e.len;
       const nx = -uz * side, nz = ux * side;
-      const setback = (e.cls === RoadClass.Highway ? 15 : LOT_SETBACK) + d / 2 + 0.5;
+      const edgeOuter = edgeOuterWidth(e);
+      const setback = edgeOuter + d / 2 + 0.15;
       const px = a.x + (b.x - a.x) * t + nx * setback, pz = a.z + (b.z - a.z) * t + nz * setback;
       const angle = Math.atan2(uz, ux);
       if (!valid(ctx, px, pz, angle, w, d, opts.maxSlope, opts.informal)) continue;
@@ -76,18 +123,28 @@ export function sampleSites(ctx: SiteContext, w: number, d: number, n: number, o
 }
 
 function valid(ctx: SiteContext, x: number, z: number, angle: number, w: number, d: number, maxSlope = 0.16, informal = false): boolean {
-  const { occ, terrain: T, roads } = ctx;
+  const { occ, terrain: T, roads, buildings } = ctx;
   if (!T.inside(x, z, Math.max(w, d) / 2 + 20)) return false;
-  if (!occ.rectFree(x, z, angle, w + 2, d + 2)) return false;
+  // Coarse raster guards water, rail, reserved zones, and road corridors; building-to-building uses exact OBB below so lots can touch cleanly!
+  if (!occ.rectFree(x, z, angle, Math.max(1, w - 0.4), Math.max(1, d - 0.4), false, !!buildings)) return false;
   const ca = Math.cos(angle), sa = Math.sin(angle);
-  // exact geometric clearance against nearby carriageways (coarse 4 m raster alone can miss diagonal edges)
+  // Exact geometric clearance against nearby carriageways + sidewalks (prevents encroachment on cross-streets and curves)
   const hwB = w * 0.5, hdB = d * 0.5;
   for (const e of roads.edgesNear(x, z, Math.max(w, d) + 22)) {
     if (!e.alive || e.tunnel || (e.deck !== undefined && e.deck >= 0)) continue;
     const p = e.pts;
-    const minClear = ROAD_HALF_WIDTH[e.cls] + (e.lanes > ROAD_LANES[e.cls] ? 3 : 0) + 0.5;
+    const minClear = edgeOuterWidth(e) - 0.05;
     for (let k = 0; k + 5 < p.length; k += 3) {
       if (segRectDist(p[k] - x, p[k + 2] - z, p[k + 3] - x, p[k + 5] - z, ca, sa, hwB, hdB) < minClear) return false;
+    }
+  }
+  // Exact OBB-vs-OBB clearance against nearby buildings (0.08 m gap allows flush property lines with zero interpenetration)
+  if (buildings) {
+    const owners = occ.ownersInRect(x, z, angle, w + 10, d + 10);
+    for (const id of owners) {
+      const o = buildings.byId.get(id);
+      if (!o || !o.alive) continue;
+      if (obbOverlap(x, z, angle, w, d, o.x, o.z, o.angle, o.w, o.d, 0.08)) return false;
     }
   }
   let mn = Infinity, mx = -Infinity;
@@ -97,6 +154,7 @@ function valid(ctx: SiteContext, x: number, z: number, angle: number, w: number,
     mn = Math.min(mn, h); mx = Math.max(mx, h);
   }
   const slope = (mx - mn) / Math.max(w, d);
+  if (!informal && mx - mn > 10.5) return false;
   return slope < (informal ? 0.45 : maxSlope);
 }
 

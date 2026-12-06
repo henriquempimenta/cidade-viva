@@ -183,7 +183,7 @@ export class App {
       groundClear: (x, z) => this.groundClear(x, z),
       center: () => new THREE.Vector3(this.cityCenter.x, 0, this.cityCenter.z),
       cityRadius: () => this.cityRadius,
-      buildingTop: (id) => { const v = app.buildings.get(id); return v ? v.y + v.height : null; },
+      buildingTop: (id) => { const h = app.buildings.heightAtBuilding(id); return h > 0 ? h : null; },
       buildingProgress: (id) => { const v = app.buildings.get(id); return v ? (v.state === 'done' ? 1 : v.progress) : null; },
       buildingPos: (id) => { const v = app.buildings.get(id); return v ? new THREE.Vector3(v.x, v.y, v.z) : null; },
       edgePts: (id) => app.roads.edges.get(id)?.pts ?? null,
@@ -438,7 +438,7 @@ export class App {
     this.rig.tilt.uniforms.uAmount.value = this.tiltShift;
     this.roads.update(now, this.rig.night, U.uTime.value);
     this.rail.update(now, this.curSnap?.crossings ?? new Uint8Array(0));
-    this.buildings.update(dt, simDt, this.rig.night);
+    this.buildings.update(dt, simDt, this.rig.night, this.rig.camera);
     this.effects.update(dt, simDt);
     this.overlays.update(dt);
     this.smoke.update(dt, -0.05, 0.05);
@@ -521,11 +521,12 @@ export class App {
   lookAtBuilding(id: number) {
     const b = this.buildings.get(id);
     if (!b) return;
+    const h = Math.max(3, this.buildings.heightAtBuilding(id) - b.y);
     this.camGlide = null;
     this.enterFree(true);
-    this.controls.target.set(b.x, b.y + b.height * 0.4, b.z);
-    const r = Math.max(70, b.height * 2.4);
-    this.rig.camera.position.set(b.x + r, b.y + b.height + r * 0.55, b.z + r * 0.8);
+    this.controls.target.set(b.x, b.y + h * 0.4, b.z);
+    const r = Math.max(70, h * 2.4);
+    this.rig.camera.position.set(b.x + r, b.y + h + r * 0.55, b.z + r * 0.8);
     this.lastInput = performance.now();
   }
 

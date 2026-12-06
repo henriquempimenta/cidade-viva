@@ -39,12 +39,12 @@ export function buildingGeometry(b: BuildingView): BuildResult {
   const copingC = C(def.cat === 'park' || def.cat === 'deathcare' ? 0x949288 : 0xb0aba1);
   const foundC = C(def.cat === 'park' || def.cat === 'deathcare' ? 0x7c7b72 : 0x8f8a80);
   const deepFoundC = C(def.cat === 'park' || def.cat === 'deathcare' ? 0x6b6a62 : 0x78746c);
-  // Crisp terrace slab + coping lip at lot grade
-  g.box(0, -0.35, 0, w + 0.72, 0.37, d + 0.72, copingC, 0, { top: topPadC, noBottom: true });
+  // Crisp terrace slab + coping lip at lot grade (flush with lot line so adjacent touching lots never overlap)
+  g.box(0, -0.35, 0, w + 0.14, 0.37, d + 0.14, copingC, 0, { top: topPadC, noBottom: true });
   // Upper retaining wall (visible on moderate hillsides)
-  g.box(0, -4.2, 0, w + 0.56, 3.86, d + 0.56, foundC, 0, { noBottom: true });
+  g.box(0, -4.2, 0, w + 0.08, 3.86, d + 0.08, foundC, 0, { noBottom: true });
   // Deep structural retaining plinth down to -12 m (for steep serra slopes)
-  g.box(0, -12.0, 0, w + 0.44, 7.82, d + 0.44, deepFoundC, 0, { noBottom: true });
+  g.box(0, -12.0, 0, w + 0.04, 7.82, d + 0.04, deepFoundC, 0, { noBottom: true });
   switch (def.cat) {
     case 'res': residential(ctx); break;
     case 'informal': informal(ctx); break;

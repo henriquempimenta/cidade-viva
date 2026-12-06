@@ -71,7 +71,7 @@ function createStudio(): StudioRig {
   scene.add(hemi);
 
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(300, 300).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.92, metalness: 0.02 }),
   );
   ground.receiveShadow = true;
@@ -344,7 +344,7 @@ function renderHeroSheet(studio: StudioRig, family: WorkbenchFamily, variant: Wo
   }
 
   renderer.setScissorTest(true);
-  const cam = new THREE.PerspectiveCamera(36, aspect, 0.1, 600);
+  const cam = new THREE.PerspectiveCamera(36, aspect, 0.1, 2500);
   const baseDist = frameDistance(size, 36, aspect, isSmallAsset ? 0.56 : isLongAsset ? 0.64 : 0.68);
   const swatchGap = isSmallAsset ? Math.max(size[2] * 1.9, 1.15) : isLongAsset ? Math.max(size[2] + 1.5, 4.4) : Math.max(size[2] + 1.1, 2.8);
 
@@ -484,10 +484,13 @@ function renderLineup(studio: StudioRig, family: WorkbenchFamily, variants: Work
   const spanZ = Math.max(isCompact ? 5.5 : 8, maxZ - minZ + (isCompact ? 1.8 : 3));
   const spanX = Math.max(isCompact ? 3.5 : 6, rowOffsets.length * rowDepth);
   const isLong = maxLen > 12;
-  const cam = new THREE.PerspectiveCamera(34, W / (H - bannerH), 0.2, 600);
-  const dist = isLong
-    ? Math.max(spanZ * 1.14, spanX * 1.30)
-    : Math.max(spanZ * (isCompact ? 0.85 : 1.06), spanX * 1.30);
+  const cam = new THREE.PerspectiveCamera(34, W / (H - bannerH), 0.2, 2500);
+  const dist = Math.max(
+    isLong
+      ? Math.max(spanZ * 1.14, spanX * 1.30)
+      : Math.max(spanZ * (isCompact ? 0.85 : 1.06), spanX * 1.30),
+    maxH > 20 ? maxH * 1.65 : 0,
+  );
   cam.position.set(dist * 0.85, maxH * 1.25 + dist * 0.30, dist * 0.58);
   cam.lookAt(isLong ? 0 : 0.45, maxH * 0.36, isLong ? 0 : 0.35);
 
@@ -609,7 +612,7 @@ function renderLodCompare(studio: StudioRig, family: WorkbenchFamily, variants: 
   }
 
   renderer.setScissorTest(true);
-  const cam = new THREE.PerspectiveCamera(34, aspect, 0.1, 400);
+  const cam = new THREE.PerspectiveCamera(34, aspect, 0.1, 2500);
   const lodLevels: AssetDetail[] = ['high', 'med', 'low'];
   const summary = [];
 

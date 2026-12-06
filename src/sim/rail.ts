@@ -1,9 +1,10 @@
 import { HOUR_SECONDS, MAX_TRAIN_CARS, ROAD_HALF_WIDTH, RoadClass, TRAIN_STRIDE, VType } from '../shared/constants';
-import { edgeHalfWidth, SIDEWALK_WIDTH, UNDERPASS_DEPTH, UNDERPASS_FLAT_HALF, UNDERPASS_HALF_LEN } from '../shared/roadGeom';
+import { edgeHalfWidth, edgeOuterWidth, UNDERPASS_DEPTH, UNDERPASS_FLAT_HALF, UNDERPASS_HALF_LEN } from '../shared/roadGeom';
 import type { CrossingView, RailEdgeView, RailStationView } from '../shared/protocol';
 import type { Building, Candidate } from './buildings';
 import { segRectDist } from './geom';
 import { OCC_RAIL } from './occupancy';
+import { obbOverlap } from './siting';
 import type { P2 } from './regional';
 import { segInt } from './roads';
 import type { Line, Stop } from './transit';
@@ -839,15 +840,31 @@ export class Rail {
           const cx = p[0] + nx * (offset + extra + bd / 2), cz = p[2] + nz * (offset + extra + bd / 2);
           // Never place a station/terminal over any road corridor (allowRoad = false)
           if (!w.occ.rectFree(cx, cz, p[3], bw + 2, bd + 2, false)) continue;
-          if (w.terrain.heightAt(cx, cz) < 1) continue;
-          // Continuous geometric clearance against all nearby active roads (carriageway + sidewalk + margin)
+          const cy = w.terrain.heightAt(cx, cz);
+          if (cy < w.terrain.seaLevel + 1) continue;
+          // Ensure all 4 footprint corners sit above water and within the 12 m retaining plinth
           const ca = Math.cos(p[3]), sa = Math.sin(p[3]);
+          let cornerBad = false;
+          for (const [u, v] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+            const ch = w.terrain.heightAt(cx + ca * u * bw - sa * v * bd, cz + sa * u * bw + ca * v * bd);
+            if (ch < w.terrain.seaLevel + 0.5 || cy - ch > 10.5) { cornerBad = true; break; }
+          }
+          if (cornerBad) continue;
+          // Exact OBB-vs-OBB clearance against nearby existing buildings (prevents oblique 4 m raster slips)
+          let bldgConflict = false;
+          for (const id of w.occ.ownersInRect(cx, cz, p[3], bw + 12, bd + 12)) {
+            const o = w.buildings.byId.get(id);
+            if (!o || !o.alive) continue;
+            if (obbOverlap(cx, cz, p[3], bw, bd, o.x, o.z, o.angle, o.w, o.d, 0.2)) { bldgConflict = true; break; }
+          }
+          if (bldgConflict) continue;
+          // Continuous geometric clearance against all nearby active roads (carriageway + sidewalk + margin)
           let roadConflict = false;
           for (const e of w.roads.edgesNear(cx, cz, searchR)) {
             if (!e.alive || e.deck !== undefined) continue;
             const ea = w.roads.nodes[e.a], eb = w.roads.nodes[e.b];
             if (!ea || !eb) continue;
-            const minClr = edgeHalfWidth(e) + SIDEWALK_WIDTH + 0.5;
+            const minClr = edgeOuterWidth(e) + 0.5;
             if (segRectDist(ea.x - cx, ea.z - cz, eb.x - cx, eb.z - cz, ca, sa, bw * 0.5, bd * 0.5) < minClr) { roadConflict = true; break; }
           }
           if (roadConflict) continue;

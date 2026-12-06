@@ -1,8 +1,21 @@
-import { RoadClass, ROAD_NAMES, ROAD_HALF_WIDTH, ROAD_LANES } from '../shared/constants';
+import { RoadClass, ROAD_NAMES } from '../shared/constants';
+import { edgeOuterWidth } from '../shared/roadGeom';
 import { angDiff, projSeg, type REdge, type RNode } from './roads';
+import type { Building } from './buildings';
 import type { World } from './world';
 
-interface Option { label: string; benefit: number; cost: number; ratio: number; feasible: boolean; note: string; apply?: () => boolean }
+interface Option {
+  label: string;
+  benefit: number;
+  /** Upfront cash cost paid from `w.budget.money`. */
+  cost: number;
+  /** Expropriation compensation financed into `w.budget.debt` (paid over time with interest). */
+  debtCost?: number;
+  ratio: number;
+  feasible: boolean;
+  note: string;
+  apply?: () => boolean;
+}
 export interface UpgradeDecision { day: number; chosen: string; options: Option[]; edge: number }
 
 const PEAK_HOURS = 6; // equivalent hours/day at peak-like load
@@ -67,24 +80,74 @@ export class RoadUpgrades {
     }
   }
 
+  /** Estimate fair-value expropriation compensation for a single private building displaced by road widening. */
+  expropriationIndemnity(b: Building): number {
+    const baseVal = b.def.cost * (1 + Math.max(0, b.level - 1) * 0.65) * Math.max(1, b.floors * 0.25);
+    const landMult = 1 + this.w.fields.sample('landValue', b.x, b.z) * 1.4;
+    return Math.round(baseVal * landMult * 1.25);
+  }
+
   evaluate(e: REdge): UpgradeDecision | null {
     const w = this.w, R = w.roads;
     const a = R.nodes[e.a], b = R.nodes[e.b];
     const cap = R.capacity(e);
     const opts: Option[] = [];
-    // 1. widen
+    // 1. widen (with eminent-domain expropriation of encroaching private buildings financed via municipal debt)
     {
       const lanes = e.lanes + 1;
       const newCls = e.cls < RoadClass.Collector ? RoadClass.Collector : e.cls < RoadClass.Avenue && lanes >= 2 ? RoadClass.Avenue : e.cls;
-      // real lateral room: the widened carriageway must not reach any building footprint
-      const newHalf = ROAD_HALF_WIDTH[newCls] + (lanes > ROAD_LANES[newCls] ? 3 : 0);
-      const room = !R.footprintCheck?.(a.x, a.z, b.x, b.z, newHalf + 0.5, 8, 8);
-      const feasible = lanes <= (e.cls === RoadClass.Highway ? 4 : 3) && !e.oneway && !e.bridge && e.deck === undefined && room;
+      const newOuter = edgeOuterWidth({ cls: newCls, lanes, oneway: e.oneway }) + 0.05;
+      const blocking = w.buildingsInCorridor(a.x, a.z, b.x, b.z, newOuter, 6, 6);
+      const hasProtected = blocking.some((bl) => bl.def.public || bl.heritage || bl.def.cat === 'landmark');
+      let indemnity = 0;
+      for (const bl of blocking) indemnity += this.expropriationIndemnity(bl);
+      const debtCeiling = 8000 + w.population * 3;
+      const canFinance = indemnity === 0 || w.budget.debt + indemnity <= debtCeiling;
+      const geomOk = lanes <= (e.cls === RoadClass.Highway ? 4 : 3) && !e.oneway && !e.bridge && e.deck === undefined;
+      const feasible = geomOk && !hasProtected && canFinance;
       const nc = cap * lanes / e.lanes;
       const benefit = this.savings(e, nc);
-      const cost = e.len * (2.5 + lanes) * (lanes >= 3 ? 1.8 : 1);
-      opts.push({ label: lanes >= 2 && e.cls < RoadClass.Avenue ? 'Alargar para avenida com canteiro' : 'Alargar a via (+1 faixa)', benefit, cost, ratio: benefit / cost, feasible, note: feasible ? `${e.lanes}→${lanes} faixas por sentido` : !room ? 'sem espaço lateral: edificações a menos de ' + newHalf.toFixed(0) + ' m do eixo' : 'limite de faixas, ponte ou mão única',
-        apply: () => { this.startWork(e, { lanes, cls: newCls }, 'Alargamento'); return true; } });
+      const workCost = e.len * (2.5 + lanes) * (lanes >= 3 ? 1.8 : 1);
+      const totalCost = workCost + indemnity;
+      const note = !geomOk
+        ? 'limite de faixas, ponte ou mão única'
+        : hasProtected
+          ? 'imóvel público ou tombado no corredor'
+          : !canFinance
+            ? `limite de dívida insuficiente para indenização de $${indemnity.toLocaleString('pt-BR')}`
+            : blocking.length > 0
+              ? `${e.lanes}→${lanes} faixas · desapropria ${blocking.length} imóvel(is) (indenização $${indemnity.toLocaleString('pt-BR')} financiada em dívida)`
+              : `${e.lanes}→${lanes} faixas por sentido`;
+      opts.push({
+        label: lanes >= 2 && e.cls < RoadClass.Avenue ? 'Alargar para avenida com canteiro' : 'Alargar a via (+1 faixa)',
+        benefit,
+        cost: workCost,
+        debtCost: indemnity,
+        ratio: benefit / Math.max(1, totalCost),
+        feasible,
+        note,
+        apply: () => {
+          for (const bl of blocking) {
+            bl.pendingRebuild = undefined;
+            w.evict(bl);
+            w.buildings.demolish(bl);
+          }
+          if (indemnity > 0) {
+            w.budget.debt += indemnity;
+            w.cityHall.book(`Indenização por desapropriação (${blocking.length} imóveis em ${e.name})`, -indemnity);
+            w.events.emit(
+              'demolition',
+              (a.x + b.x) * 0.5,
+              (a.z + b.z) * 0.5,
+              0.7,
+              `Alargamento da ${e.name} desapropria ${blocking.length} imóvel(is) com indenização de $${indemnity.toLocaleString('pt-BR')} incorporada à dívida pública`,
+              { ref: e.id, headline: `Desapropriação na ${e.name} abre espaço para alargamento`, visual: 0.75 },
+            );
+          }
+          this.startWork(e, { lanes, cls: newCls }, blocking.length ? 'Alargamento com desapropriação' : 'Alargamento');
+          return true;
+        },
+      });
     }
     // 2. one-way pair with a parallel street
     const par = this.parallel(e);
@@ -205,6 +268,7 @@ export class RoadUpgrades {
     e.upgrading = true;
     e.upgradeTo = to;
     e.workP = 0;
+    this.w.roads.rasterize(e);
     this.w.roadWorks.set(e.id, { motive, speed: 0.35, kind: 'upgrade' });
     this.w.roads.dirtyEdges.add(e.id);
   }

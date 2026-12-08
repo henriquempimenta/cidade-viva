@@ -1,11 +1,12 @@
-# Planejamento Futuro — Polimento de Vida nas Edificações & Platôs de Terreno
+# Planejamento Futuro — Vida nas Edificações, Platôs de Terreno & Cadeias Comércio–Indústria
 
 > **Status:** Apenas planejamento arquitetural (sem desenvolvimento iniciado).
-> **Base analisada:** `master` (`89f7144`), após integração da Frente 5 (`procgen-buildings`, lotes rentes à calçada e desapropriação financiada em dívida).
+> **Base analisada:** `master` (`90a5a56`), após integração da Frente 5 (`procgen-buildings`, lotes rentes à calçada e desapropriação financiada em dívida).
 
-Este documento consolida duas frentes futuras de polimento visual e de simulação urbana no *Cidade Viva*:
+Este documento consolida três frentes futuras de polimento visual e de simulação urbana no *Cidade Viva*:
 1. **[Plano A](#plano-a--vida-veicular-nas-edificações-garagens-subsolo--estacionamento-físico)** — conservação física de carros e motos, limite real de vagas por edifício, estacionamento subterrâneo em alta densidade, reuso dos modelos de `vehicleGeom.ts` e preparação para animação de estacionamento.
 2. **[Plano B](#plano-b--terraplanagem-de-platôs-planos-12-m-nivelados-à-altura-da-rua)** — terreno aproximadamente plano sob e ao redor (`1–2 m`) de cada edificação, união de platôs entre construções próximas e alinhamento estrito à cota da rua.
+3. **[Plano C](#plano-c--economia-real-comércio--indústria-estoques-tipificados-frete--exportação)** — acoplamento real entre comércio local e indústrias, estoques distintos por tipo de mercadoria e perfil de loja, vantagem econômica de frete no mercado local, transbordo automático para exportação na saturação e importação como válvula de segurança.
 
 ---
 
@@ -143,10 +144,106 @@ Guardar o relevo virgem `baseHeights: Float32Array` separado do `heights` compos
 
 ---
 
-## Sinergia entre Plano A e Plano B
+## Plano C — Economia Real Comércio ↔ Indústria: Estoques Tipificados, Frete & Exportação
 
-Implementar (ou coordenar) o **Plano B** junto ou antes do **Plano A** potencializa ambos:
-- Com lotes nivelados à altura da calçada (`padY ≈ streetY + 0,15 m`) e margem plana contínua de `1–2 m`, entradas de garagem, pátios de estacionamento e rampas de subsolo conectam no **mesmo nível da rua**, viabilizando estacionamento visual realista (Plano A1–A2) e futuras manobras suaves de carros e motos cruzando a calçada (Plano A4) sem degraus artificiais.
+### 1. Objetivo
+- Criar **influência real e bidirecional** entre o comércio local e as indústrias da cidade: comércios compram mercadorias específicas das indústrias locais (ou importam) e indústrias faturam vendendo localmente ou exportando excedentes.
+- Distinguir **diferentes tipos de estoques** conforme o ramo de cada comércio (somente alimentos, somente eletrônicos, bens gerais, mistos/departamentos, shoppings e atacadões).
+- Estabelecer **incentivo natural de custo de transporte** para abastecimento local, com **migração automática para exportação** assim que o comércio local ficar saturado — e **importação mais cara** como válvula de segurança quando faltar produção local.
+
+### 2. Lacunas Atuais Identificadas no Código
+- **Cadeia física sem troca econômica real:** `Rail.cargoHourly()` (`src/sim/rail.ts:984-1008`) gera caminhões/vans (`P_CARGO`) entre `farm → foodPlant → shops` e `mine → steelMill → factory → terminal/port/shops`, mas a chegada do veículo não transfere estoque nem dinheiro.
+- **Receita industrial desconectada do comércio:** `Economy.daily()` (`src/sim/economy.ts:270-274`) paga toda indústria pela fórmula fixa `workers.length * 75 * priceIndex * (1 + railBonus * 0.15 * railAccess)` sem checar se alguém comprou ou se a carga escoou.
+- **Campos ociosos:** `Building.stockIn`/`stockOut` (`src/sim/buildings.ts:75`) e `Economy.exportDemand` (`src/sim/economy.ts:336`) já existem na estrutura, mas ainda não operam de fato.
+- **Comércio indiferenciado:** todo `com` (`src/shared/catalog.ts:65`) tem o mesmo comportamento genérico, sem distinção de ramo ou mix de prateleiras.
+- **Sem gateway rodoviário de carga:** hoje só existem saídas de exportação por `freightTerminal` e `port`; não há caminhões entrando/saindo pelas bordas da rodovia regional.
+
+### 3. Taxonomia Enxuta de Mercadorias (`GoodId` — 6 Bens Base)
+
+Uma lista compacta de 6 bens cria cadeias produtivas ricas e legíveis sem explosão combinatória:
+
+| `GoodId` | Classe | Produtores Locais | Consumidores / Compradores |
+|---|---|---|---|
+| `agri` | Matéria-prima | `farm` | `foodPlant` (e mercados rurais simples na Era 0) |
+| `ore` | Matéria-prima | `mine` | `steelMill` |
+| `steel` | Insumo industrial | `steelMill` | `factory` (e futuramente canteiros de obras em `constructionLogistics`) |
+| `food` | Consumo final | `foodPlant` | `restaurant`, mercearias/mercados, `hotel`/`hostel`, lojas mistas, `mall` |
+| `goods` | Consumo final | `factory` (N1–N2) | Lojas de bens gerais/vestuário, `souvenir`, lojas mistas, `mall` |
+| `electronics` | Consumo final (Era 2+) | `factory` (N3+ / Indústria 4.0) e `techPark` (hardware) | Lojas de eletrônicos, lojas mistas, `mall`, escritórios (`off`) |
+
+*(Extensões opcionais futuras: `fuel` para postos e `construction` dedicado para obras.)*
+
+### 4. Perfis de Comércio (`RetailProfile` — Especialização de Estoque)
+
+Sem precisar multiplicar tipos no catálogo base, cada lote comercial recebe um `retailProfile` coerente com `kind`, `level`, `era` e renda do bairro (guiando também nome da loja e arquétipo visual no `procgen-buildings`):
+
+| Estabelecimento / Perfil | Mix de Estoque (`stockIn`) | Comportamento & Sensibilidade |
+|---|---|---|
+| **Restaurante / Padaria** (`restaurant`, perfil `dining`) | **100% `food`** | Alto giro diário; falta de `food` derruba faturamento e atendimento de fome. |
+| **Mercearia / Supermercado** (`com` perfil `grocery`) | **85% `food` + 15% `goods`** | Presente em todos os bairros (Era 0–3); margem enxuta e **altíssima sensibilidade ao frete**. |
+| **Loja de Bens Gerais / Vestuário** (`com` perfil `general`) | **100% `goods`** | Roupas, utilidades e móveis; compra de `factory` N1–N2 ou importa. |
+| **Loja de Eletrônicos** (`com` perfil `electronics`, Era 2+) | **100% `electronics`** | Alto ticket médio; concentra-se em avenidas e bairros de renda média/alta. |
+| **Loja Turística** (`souvenir`, perfil `tourist`) | **70% `goods` + 30% `food`** | Prioriza produção local (artesanato/alimentos típicos) para turistas. |
+| **Loja de Departamentos / Mista** (`com` N3+, perfil `mixed`) | **`food` + `goods` + `electronics`** | Atende múltiplas necessidades na mesma visita; mais resiliente à falta pontual de um item. |
+| **Shopping Center** (`mall`, Era 2+) | **Grande estoque misto (`food` + `goods` + `electronics`)** | Compra em lote grande direto de `warehouse`/fábricas; atrai clientes de toda a cidade. |
+| **Armazém Logístico / Atacadão** (`warehouse`, perfil `hub`) | **Multi-produto intermediário** (`food`, `goods`, `electronics`, `steel`) | Consolida cargas pesadas (`Truck`) da indústria/gateways e redistribui em vans rápidas (`Van`) para o varejo de bairro. |
+
+### 5. Dinâmica Econômica: Frete, Vantagem Local, Saturação & Exportação
+
+#### A. Formação de Preço e Incentivo de Frete Local
+Para cada bem `g`, há um preço de referência externo (`worldPrice[g] * priceIndex`) e um frete dependente da distância e do congestionamento real da rota (`freight(dist, congestion)`):
+- **Comércio comprando localmente:** paga `factoryPrice[g] + freightLocal`. Como `freightLocal` é baixo (distância curta dentro da cidade, sem tarifa externa), o varejo local consegue **custo de mercadoria bem menor** que importando (`worldPrice[g] + importFreight + importTariff`), elevando sua margem e segurando a inflação (`priceIndex`).
+- **Indústria vendendo localmente vs. exportando:**
+  - Na **venda local**, recebe `factoryPrice[g]` praticamente líquido.
+  - Na **exportação**, recebe `exportNetPrice[g] = worldPrice[g] - exportFreight(gateway) - exportFee`.
+  - Logo, enquanto houver comércio/armazém local com estoque abaixo do alvo disposto a pagar acima de `exportNetPrice`, **a indústria prioriza naturalmente o mercado interno**.
+
+#### B. Saturação Local → Transbordo Automático para Exportação
+1. Quando a produção industrial excede o consumo da cidade, `stockIn[g]` nos comércios e armazéns fica cheio (`> 80–90%`).
+2. Sem pedidos locais pendentes, o `stockOut[g]` da indústria acumula (`> 65%`) e o preço local recua até o piso de exportação.
+3. A indústria passa automaticamente a despachar o excedente pelo **gateway externo de menor custo total**:
+   - **Rodovia Regional (bordas do mapa):** disponível desde o Dia 0, porém com **frete externo alto** e sensível ao congestionamento urbano até a saída da rodovia.
+   - **Terminal de Cargas Ferroviário (`freightTerminal`):** reduz drasticamente o frete externo (ex.: `-45%`) e escoa grandes volumes nos trens de carga, premiando distritos industriais junto aos trilhos.
+   - **Porto de Cargas (`port`):** menor frete externo (ex.: `-60%`) e maior vazão para economia exportadora de grande porte.
+   - **Aeroporto (`airport`):** escoamento expresso com menor penalidade para alto valor agregado (`electronics`).
+
+#### C. Retroalimentação Bidirecional (Comércio ⇄ Indústria)
+- **Comércio puxando a Indústria (*Demand Pull*):**
+  - Cada bem mantém um indicador agregado de **custo de importação + falta de estoque (`stockout`)**.
+  - Se muitos mercados/restaurantes estão importando `food` caro ou ficando sem prateleira, dispara a demanda específica por `foodPlant` (que por sua vez puxa `farm` via demanda por `agri`).
+  - Se lojas de eletrônicos/shoppings dependem fortemente de `electronics` importado caro, o mercado investe em `factory` N3+ / `techPark`.
+  - Se o consumo local retrai (crise, êxodo ou imposto alto), indústrias sem bom acesso a ferrovia/porto perdem margem e encolhem, enquanto indústrias exportadoras bem conectadas sobrevivem pivotando para fora.
+- **Indústria impulsionando o Comércio (*Supply Push*):**
+  - Oferta local abundante e barata reduz o custo de reposição do varejo → aumenta o lucro das lojas, incentiva abertura de comércios especializados (ex.: lojas de eletrônicos quando há fábrica local de tecnologia) e reduz o custo de vida dos moradores.
+  - **Congestionamento com consequência econômica real:** engarrafamentos atrasam caminhões/vans `P_CARGO`, causando prateleiras vazias no varejo (`stockout`) e estoque travado nas fábricas (`stockOut` cheio) — justificando economicamente investimentos viários e ferroviários.
+- **Importação como válvula de segurança (zero deadlock):**
+  - Cidades vocacionadas para serviços/turismo (ou vilas iniciais na Era 0 sem siderúrgica/eletrônicos) nunca travam: importam automaticamente pela rodovia/ferrovia/porto pagando frete maior, mantendo lojas abastecidas com tráfego real de caminhões entrando pela rodovia regional.
+
+### 6. Consumo dos Cidadãos e Modelo de Dados Leve (Worker)
+- **Consumo no varejo (`Citizens.spend()`):** cada visita (`Act.Shop`, `Act.Eat`, `Act.Bar`) consome `1` unidade do estoque compatível com o motivo da ida (fome → `food`; compras gerais → `goods`; renda média/alta → `goods`/`electronics`). Se a loja estiver em `stockout`, a venda falha/cai, soma em `unservedShopping` e reduz a satisfação do cliente.
+- **Estrutura compacta em `Building`:** substituir os escalares `stockIn`/`stockOut` por vetores fixos de 6 floats (`Float32Array(6)` para `stockIn`, `stockInCap`, `stockOut`, `stockOutCap`) + `retailProfile`.
+- **Despacho horário (`SupplyChain.hourly()`):**
+  1. Indústrias convertem `stockIn` (ou insumo importado com custo maior) + trabalhadores + energia em `stockOut`.
+  2. Compradores (`com`, `warehouse`, indústrias downstream) com `stockIn[g] < 45%` escolhem o fornecedor de menor custo entregue (`local` vs. `import`).
+  3. Indústrias com `stockOut[g] > 65%` após atender o mercado local despacham lotes de exportação para o melhor gateway.
+  4. Caminhões/vans `P_CARGO` referenciam uma ordem leve (`cargoOrders.get(orderId) = { good, qty, pricePaid, kind: 'local' | 'export' | 'import' }`); ao chegar, efetivam estoque e caixa (com fallback virtual equivalente caso o cap físico de veículos seja atingido).
+- **Inspeção & Crônica na UI:**
+  - **Indústria:** produção diária, barras de insumos/saída, divisão `% mercado local vs. % exportação` e custo médio de frete.
+  - **Comércio:** ramo (`Mercado`, `Eletrônicos`, `Loja Mista`, etc.), barras de estoque por tipo, `% fornecedor local vs. importação` e alerta de prateleira vazia.
+  - **Crônica:** eventos emergentes de saturação exportadora, gargalo de abastecimento por trânsito ou substituição de importações.
+
+### 7. Roadmap Incremental do Plano C
+- [ ] **Fase C1 — Taxonomia de Bens, Perfis Comerciais & Estoque Real:** definir os 6 `GoodId`, atribuir `retailProfile` aos comércios (nome + coerência visual), ativar `stockIn`/`stockOut` tipificados, fazer `P_CARGO` transferir estoque/receita de verdade e conectar `Citizens.spend()` ao consumo de estoque.
+- [ ] **Fase C2 — Frete, Preço Local vs. Exportação/Importação & Gateways:** implementar custo de transporte por distância/congestionamento, prioridade local automática, transbordo de excedente para exportação (`port` / `freightTerminal` / `airport` / bordas da rodovia regional) e importação como válvula de segurança.
+- [ ] **Fase C3 — Retroalimentação de Demanda, `warehouse` Hub & UI:** demanda industrial dirigida por importação cara/`stockout` de cada bem, demanda comercial estimulada por oferta barata, papel real de última milha do `warehouse` (`Truck → Van`), painel de inspeção detalhado e crônicas econômicas.
+
+---
+
+## Sinergia entre os Planos A, B e C
+
+Os três planos se reforçam mutuamente no *Cidade Viva*:
+- **Plano B + Plano A:** com lotes nivelados à altura da calçada (`padY ≈ streetY + 0,15 m`) e margem plana contínua de `1–2 m`, entradas de garagem, pátios de estacionamento e rampas de subsolo conectam no **mesmo nível da rua**, viabilizando estacionamento visual realista (Plano A1–A2) e futuras manobras suaves de carros e motos cruzando a calçada (Plano A4) sem degraus artificiais.
+- **Plano C + Plano A:** o aumento real de vans/caminhões de abastecimento (`warehouse → comércio`, `indústria → terminal/rodovia`) cria demanda concreta por **docas de carga** separadas das vagas de clientes/funcionários nos lotes comerciais e industriais (Plano A3–A4), além de tornar o congestionamento viário um fator econômico tangível.
 
 ---
 
@@ -161,3 +258,8 @@ Implementar (ou coordenar) o **Plano B** junto ou antes do **Plano A** potencial
 4. **Margem plana (`1–2 m`):** valor fixo uniforme (ex.: `1,5 m`) ou proporcional ao porte (`1,5 m` para lotes comuns e `2,0 m` para grandes complexos)?
 5. **Ruas muito íngremes (`serra`):** quando o desnível ao longo da própria testada do lote ultrapassar ~1 m, recusar o lote no `siting.ts` ou permitir com pequeno degrau/muro lateral na extremidade baixa?
 6. **Após demolição:** manter o terreno terraplanado (lote pronto para reconstrução) ou restaurar suavemente o relevo natural de `baseHeights`?
+
+### Sobre o Plano C (Cadeias Comércio ↔ Indústria & Exportação)
+7. **Falta de matéria-prima na indústria:** se faltar `ore` na siderúrgica ou `agri` na fábrica de alimentos, ela **importa automaticamente pagando frete mais caro** (margem menor, produção continua) ou **reduz a produção** até chegar carga local/importada?
+8. **Identidade visual e nomes do varejo:** o `retailProfile` (`grocery`, `general`, `electronics`, `mixed`) deve também especializar o **nome da loja** (ex.: *Mercado Aurora*, *Eletro Continental*, *Magazine Primavera*) e guiar o arquétipo do `procgen-buildings`?
+9. **Exportação rodoviária desde a Era 0:** ativar nós de entrada/saída de caminhões de carga nas bordas da rodovia regional (além do terminal ferroviário e porto) para exportação e importação rodoviária?

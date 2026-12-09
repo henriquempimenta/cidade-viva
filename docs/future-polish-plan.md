@@ -1,12 +1,14 @@
-# Planejamento Futuro — Vida nas Edificações, Platôs de Terreno & Cadeias Comércio–Indústria
+# Planejamento Futuro — Vida nas Edificações, Platôs, Cadeias Produtivas, Vias & Mercado de Veículos
 
 > **Status:** Apenas planejamento arquitetural (sem desenvolvimento iniciado).
-> **Base analisada:** `master` (`90a5a56`), após integração da Frente 5 (`procgen-buildings`, lotes rentes à calçada e desapropriação financiada em dívida).
+> **Base analisada:** `master` (`6344bbe`), após integração da Frente 5 (`procgen-buildings`, lotes rentes à calçada e desapropriação financiada em dívida).
 
-Este documento consolida três frentes futuras de polimento visual e de simulação urbana no *Cidade Viva*:
+Este documento consolida cinco frentes futuras de polimento visual e de simulação urbana no *Cidade Viva*:
 1. **[Plano A](#plano-a--vida-veicular-nas-edificações-garagens-subsolo--estacionamento-físico)** — conservação física de carros e motos, limite real de vagas por edifício, estacionamento subterrâneo em alta densidade, reuso dos modelos de `vehicleGeom.ts` e preparação para animação de estacionamento.
 2. **[Plano B](#plano-b--terraplanagem-de-platôs-planos-12-m-nivelados-à-altura-da-rua)** — terreno aproximadamente plano sob e ao redor (`1–2 m`) de cada edificação, união de platôs entre construções próximas e alinhamento estrito à cota da rua.
 3. **[Plano C](#plano-c--economia-real-comércio--indústria-estoques-tipificados-frete--exportação)** — acoplamento real entre comércio local e indústrias, estoques distintos por tipo de mercadoria e perfil de loja, vantagem econômica de frete no mercado local, transbordo automático para exportação na saturação e importação como válvula de segurança.
+4. **[Plano D](#plano-d--acoplamento-qualidade-das-estradas--manutenção-velocidade-e-risco-veicular)** — fechar o ciclo entre desgaste real do pavimento (`REdge.wear`), desgaste/manutenção de carros, ônibus e frotas de carga, velocidade/roteamento, risco de panes/colisões e priorização inteligente do recapeamento municipal.
+5. **[Plano E](#plano-e--mercado-de-veículos-concessionárias-seminovos-venda-e-cadeia-automotiva)** — compra e venda reais de carros e motos novos e usados, concessionárias com estoque/pátio físico, revenda em aperto financeiro ou na troca por carro novo e acoplamento à cadeia industrial/importação.
 
 ---
 
@@ -239,11 +241,83 @@ Para cada bem `g`, há um preço de referência externo (`worldPrice[g] * priceI
 
 ---
 
-## Sinergia entre os Planos A, B e C
+## Plano D — Acoplamento Qualidade das Estradas ↔ Manutenção, Velocidade e Risco Veicular
 
-Os três planos se reforçam mutuamente no *Cidade Viva*:
+### 1. Objetivo
+Fechar o ciclo econômico e físico entre o sistema já existente de desgaste de vias (`REdge.wear` em `src/sim/roads.ts:769-779` e recapeamento em `src/sim/cityhall.ts:68-88`) e o ciclo de vida dos veículos (`carWear` em `src/sim/citizens.ts`, `fleetWear` em `src/sim/transit.ts` e incidentes em `src/sim/incidents.ts`). Hoje, apenas rodar em estrada de terra (`RoadClass.Dirt`) aumenta o desgaste veicular (`tripDirt`); asfalto esburacado (`e.wear = 0,90`) ainda não impacta carros, ônibus, caminhões nem velocidade.
+
+### 2. Arquitetura do Acoplamento (5 Pontos Cirúrgicos)
+
+1. **Carros e motos particulares (`tripDirt` → `tripRoughness` em `src/sim/citizens.ts:546-580, 670-676`):**
+   - Ao traçar a rota em `startTrip()`, acumular a rugosidade ponderada pelo comprimento (`tripRoughness` em `0..1`):
+     - `RoadClass.Dirt` → peso `1,0`;
+     - Via pavimentada → `Math.max(0, e.wear - 0.15) * 0.85` (pavimento novo `<= 0,15` impõe desgaste mínimo; pavimento crítico `0,90–1,0` desgasta suspensão e pneus quase como terra).
+   - Em `arrive()`: `h.carWear = Math.min(1, h.carWear + km * (0.0032 + this.tripRoughness[i] * 0.0075))`.
+   - **Resultado:** asfalto bem recapeado reduz idas à oficina (`carMaintenances`) e poupa o orçamento familiar; vias abandonadas dobram gastos com oficina e aceleram a troca/aposentadoria do carro.
+2. **Frotas de ônibus (`src/sim/transit.ts:773-785`):**
+   - Em `Transit.daily()`, calcular `avgRouteWear` ponderado pelo comprimento das arestas de `l.edges` (`Dirt = 1,0`, pavimentada = `e.wear`).
+   - Adicionar `+ avgRouteWear * 0.032/dia` ao `fleetWear` da linha, elevando `busMaintCostToday` e antecipando renovação quando a Prefeitura negligencia corredores de ônibus/BRT.
+3. **Velocidade operacional, roteamento e risco de incidentes (`src/sim/roads.ts:686-696`, `src/sim/incidents.ts:227-315`):**
+   - **Velocidade & desvio natural (`roads.ts:speedLimit`):** para vias pavimentadas com `e.wear > 0,45`, aplicar penalidade gradual até `-20%` em `wear = 1,0` (`1 - Math.max(0, e.wear - 0.45) * 0.36`). Como `travelTime()` usa `speedLimit()`, motoristas passam a evitar organicamente ruas muito esburacadas quando há alternativa melhor.
+   - **Panes e colisões (`incidents.ts`):** multiplicar o score em `pickBreakdownCandidate()` por `1 + e.wear * 0.85` e o risco de colisão por `1 + e.wear * (0.35 + rain * 0.65)` (buraco + chuva agrava frenagem/aquaplanagem).
+4. **Frotas de carga (`P_CARGO`) e priorização do recapeamento (`src/sim/cityhall.ts:71-75`):**
+   - Em sinergia com o Plano C, vias degradadas encarecem o frete rodoviário por km (`1 + avgRouteWear * 0.40`) e aumentam risco de pane em caminhões.
+   - Em `CityHall.daily()`, ordenar vias candidatas ao recapeamento por impacto real `e.wear * (1 + volNorm + (hasBusRoute ? 0.8 : 0))` em vez de apenas `e.wear`, priorizando avenidas movimentadas e corredores de ônibus.
+5. **Transparência na UI e Crônica (`src/sim/hostApi.ts`):**
+   - Inspetor de rua exibindo condição do pavimento (`Bom / Regular / Crítico`, `% desgaste` e impacto na velocidade/manutenção).
+   - Crônica alertando quando a média de desgaste pavimentado ultrapassar `0,55` (aumento de panes e gasto em oficinas).
+
+### 3. Roadmap Incremental do Plano D
+- [ ] **Fase D1 — Acoplamento de Desgaste & Velocidade:** substituir `tripDirt` por `tripRoughness` em `citizens.ts`, acoplar `avgRouteWear` ao `fleetWear` em `transit.ts` e aplicar penalidade de velocidade acima de `wear > 0,45` em `roads.ts`.
+- [ ] **Fase D2 — Risco de Incidentes, Recapeamento Inteligente & UI:** integrar `e.wear` em panes/colisões (`incidents.ts`), atualizar a fila de prioridade de recapeamento (`cityhall.ts`), expor condição na UI e validar por testes determinísticos (`wear = 0,05` vs. `wear = 0,90`) mantendo 100% dos gates de 40 dias.
+
+---
+
+## Plano E — Mercado de Veículos: Concessionárias, Seminovos, Venda e Cadeia Automotiva
+
+### 1. Objetivo
+Evoluir o atual ciclo abstrato de compra/aposentadoria (`economy.ts:246-251`, `citizens.ts:769-794`, `incidents.ts:1279-1297`) para um **mercado vivo de compra e venda de carros e motos (novos e usados)**:
+- Famílias podem **comprar novos** (em concessionárias ou importação), **comprar usados** mais baratos conforme sua faixa de renda e **vender seu veículo** quando trocam por um mais novo ou quando passam por aperto financeiro.
+- O dinheiro da compra e venda **circula na economia local** (concessionárias, revendedoras de seminovos, montadoras/indústria automotiva e impostos) em vez de sumir de `h.money`.
+- Os veículos usados **preservam identidade, idade, quilometragem, cor e desgaste** ao mudar de dono (total alinhamento com o Plano A: nenhum carro nasce do nada nem evapora sem motivo).
+
+### 2. Componentes do Mercado de Veículos
+
+#### A. Concessionárias e Revendedoras (`retailProfile: 'dealer'` / `usedDealer`)
+- Novo perfil comercial especializado (Era 1+ em avenidas/coletoras de média ou alta acessibilidade, com pátio frontal visível aproveitando `parkingBay` do Plano A para exibir carros à venda!).
+- **Concessionária de novos:** compra veículos novos (`GoodId: 'vehicles'` no Plano C — produzidos por `factory` de alto porte/montadora local ou importados via rodovia/ferrovia/porto) e vende para famílias de renda média/alta e para a Prefeitura (renovação de ônibus/viaturas).
+- **Revenda de seminovos / mercado secundário:** recebe veículos vendidos ou dados na troca por famílias, realiza revisão básica (reduzindo um pouco `carWear` se viável) e revende com desconto proporcional a idade/desgaste.
+
+#### B. Precificação Real de Compra, Troca e Revenda
+- **Valor de mercado do veículo (`resaleValue`):** função contínua de categoria (`moto`, `hatch`, `sedan`, `suv`, `pickup`, `vintage`), `age`, `km`, `wear` e `priceIndex`:
+  - `resaleValue = baseNewPrice * Math.max(0.12, (1 - wear * 0.65) * Math.exp(-age / 45))`
+  - **Clássicos/Colecionáveis (detalhe charmoso):** um `vintage` bem conservado (`wear < 0,35` na Era 2+) mantém piso de valor maior em vez de zerar!
+- **Fluxo na troca (upgrade/renovação):**
+  - Quando uma família de renda alta/média troca um carro ainda utilizável (`wear < 0,82`, ex.: aos 18–30 dias de uso), **ela vende/entrega o usado na troca** abatendo `~75–85%` de `resaleValue` do preço do novo; o carro antigo entra no estoque de seminovos (mantendo seu `variant`, `color`, `age`, `km`, `wear`!).
+  - Se o carro estiver no fim da vida (`wear >= 0,88` ou perda total em colisão grave), vai para **sucata/desmanche** (pequeno valor residual de aço/sucata `~5–8%`, encerrando a vida útil física do veículo).
+- **Fluxo de venda por aperto financeiro:**
+  - Se uma família fica com saldo negativo persistente (`h.money < -200` por vários dias ou após desemprego), pode **vender seu carro** (recebendo `resaleValue * 0,80` imediatamente para quitar despesas) e migrar para ônibus, bicicleta, caminhada ou comprar uma **moto usada barata**!
+- **Acesso à mobilidade para renda baixa/média:**
+  - Famílias de renda baixa (`wealth = 0`) raramente compram carro zero km — compram **motos** ou **carros usados** das faixas mais altas no mercado de seminovos, criando uma pirâmide realista de frota por bairro (bairros nobres com SUVs/sedans novos; bairros populares com hatches/usados mais antigos e motos).
+
+#### C. Integração com a Cadeia Produtiva (Plano C) e Vida Física (Plano A)
+- **Pátio físico de concessionária (Plano A):** os carros em estoque de uma concessionária/revenda ficam **estacionados fisicamente** nas vagas `parkingBay` do pátio da loja com seus modelos reais (`vehicleGeom.ts`) e saem de lá quando comprados!
+- **Abastecimento (Plano C):** concessionárias compram veículos novos de fábricas locais (se houver indústria avançada/montadora) ou importam pela rodovia/ferrovia/porto (pagando frete externo).
+- **Frota pública:** compra de novos ônibus em `transit.ts` e viaturas de emergência passa a refletir custo real corrigido por `priceIndex` e pode beneficiar o comércio/indústria local.
+
+### 3. Roadmap Incremental do Plano E
+- [ ] **Fase E1 — Valor de Revenda, Venda em Aperto & Pool de Seminovos:** introduzir `resaleValue`, venda de veículo por necessidade financeira, troca com abatimento do usado e pool de usados da cidade preservando identidade (`vtype`, `variant`, `color`, `age`, `km`, `wear`) entre donos (incluindo motos).
+- [ ] **Fase E2 — Concessionárias, Pátios Visíveis & Cadeia Automotiva:** criar perfil comercial `dealer` / revenda com estoque físico no pátio (`Plano A`), receita real de compra/venda entrando no caixa das empresas/impostos e acoplamento com `factory`/importação (`Plano C`).
+
+---
+
+## Sinergia entre os Planos A, B, C, D e E
+
+Os cinco planos formam um ecossistema urbano coeso no *Cidade Viva*:
 - **Plano B + Plano A:** com lotes nivelados à altura da calçada (`padY ≈ streetY + 0,15 m`) e margem plana contínua de `1–2 m`, entradas de garagem, pátios de estacionamento e rampas de subsolo conectam no **mesmo nível da rua**, viabilizando estacionamento visual realista (Plano A1–A2) e futuras manobras suaves de carros e motos cruzando a calçada (Plano A4) sem degraus artificiais.
 - **Plano C + Plano A:** o aumento real de vans/caminhões de abastecimento (`warehouse → comércio`, `indústria → terminal/rodovia`) cria demanda concreta por **docas de carga** separadas das vagas de clientes/funcionários nos lotes comerciais e industriais (Plano A3–A4), além de tornar o congestionamento viário um fator econômico tangível.
+- **Plano D + Planos C e E:** vias mal conservadas (`REdge.wear`) aceleram `carWear`/`fleetWear`, encarecem o frete industrial (Plano C), aumentam gastos em oficinas e encurtam a vida útil da frota — elevando a demanda por renovação e desvalorizando o preço de revenda no mercado de usados (Plano E), enquanto dão retorno econômico direto ao recapeamento da Prefeitura.
+- **Plano E + Planos A e C:** veículos mantêm a mesma identidade física ao passar da fábrica/importação → pátio da concessionária → 1º dono → revenda de seminovos → 2º dono → sucata, fechando de ponta a ponta a conservação física e econômica dos automóveis e motos da cidade.
 
 ---
 
@@ -263,3 +337,10 @@ Os três planos se reforçam mutuamente no *Cidade Viva*:
 7. **Falta de matéria-prima na indústria:** se faltar `ore` na siderúrgica ou `agri` na fábrica de alimentos, ela **importa automaticamente pagando frete mais caro** (margem menor, produção continua) ou **reduz a produção** até chegar carga local/importada?
 8. **Identidade visual e nomes do varejo:** o `retailProfile` (`grocery`, `general`, `electronics`, `mixed`) deve também especializar o **nome da loja** (ex.: *Mercado Aurora*, *Eletro Continental*, *Magazine Primavera*) e guiar o arquétipo do `procgen-buildings`?
 9. **Exportação rodoviária desde a Era 0:** ativar nós de entrada/saída de caminhões de carga nas bordas da rodovia regional (além do terminal ferroviário e porto) para exportação e importação rodoviária?
+
+### Sobre o Plano D (Desgaste de Vias ↔ Veículos)
+10. **Intensidade do impacto na velocidade:** penalidade máxima de `-20%` em `wear = 1,0` (começando em `wear > 0,45`) parece equilibrada, ou prefere penalidade mais forte (ex.: até `-35%`) para tornar o recapeamento ainda mais visível no tráfego?
+
+### Sobre o Plano E (Mercado de Veículos & Seminovos)
+11. **Concessionária como lote próprio ou perfil comercial:** modelar concessionária/revenda como mais um `retailProfile` de `com` (com pátio amplo de carros) ou como um `KindDef` dedicado (ex.: `carDealer`) no catálogo?
+12. **Venda entre moradores vs. intermediário:** permitir também negociação direta entre moradores via pool da cidade (útil na Era 0 antes de existirem concessionárias) e concessionárias/revendas assumindo a maior parte do volume a partir da Era 1?

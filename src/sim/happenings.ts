@@ -25,21 +25,25 @@ export class Happenings {
     this.floodLevel += (target - this.floodLevel) * 0.4;
     if (this.floodLevel > 1.6 && prev <= 1.6) this.flood(protectedCity);
     // New Year's Eve
-    const hour = w.hour;
+    // hourly() runs once per hour, right as the clock crosses it, so the hour of day is an integer here:
+    // compare it exactly (a test like `hour > 19 && hour < 20` never fires)
+    const hod = w.hourIdx % 24;
     if (w.year !== this.lastYear) {
       this.lastYear = w.year;
       const plaza = this.bestPlaza();
       w.events.emit('fireworks', plaza?.x ?? w.center.x, plaza?.z ?? w.center.z, 1, `Réveillon: fogos de artifício saúdam o Ano ${w.year}`, { headline: `Cidade celebra a chegada do Ano ${w.year} com fogos`, visual: 1 });
     }
     // festival day (annual, frequency adjustable)
-    if (w.festivalDays > 0 && hour > 19 && hour < 20) {
+    if (w.festivalDays > 0 && hod === 19) {
       const plaza = this.bestPlaza();
       w.events.emit('fireworks', plaza?.x ?? w.center.x, plaza?.z ?? w.center.z, 0.8, 'Show de fogos encerra a noite do festival', { visual: 1 });
     }
     // stadium games: traffic peaks toward the stadium
-    if (w.gameDay === w.day && hour > 15 && hour < 16) {
+    if (w.gameDay === w.day && hod === 15) {
       const st = w.buildings.list.find((b) => b.kind === 'stadium' && b.state === 'done');
-      if (st) w.events.emit('stadium_game', st.x, st.z, 0.85, `Dia de jogo: torcedores lotam o ${st.name}`, { headline: w.rng.chance(0.3) ? `Clássico no ${st.name} leva multidão e engarrafa avenidas` : undefined, ref: st.id, visual: 0.9 });
+      // headline choice is presentation only: hash the day instead of drawing from the simulation RNG
+      const derby = ((Math.imul(w.day + 1, 2654435761) >>> 0) % 10) < 3;
+      if (st) w.events.emit('stadium_game', st.x, st.z, 0.85, `Dia de jogo: torcedores lotam o ${st.name}`, { headline: derby ? `Clássico no ${st.name} leva multidão e engarrafa avenidas` : undefined, ref: st.id, visual: 0.9 });
     }
   }
 
@@ -76,16 +80,21 @@ export class Happenings {
 
   festival() {
     const w = this.w;
-    w.festivalDays = 2;
     const plaza = this.bestPlaza();
+    // no square or park yet: there is nowhere to hold it, so do not announce a festival nobody can attend
+    if (!plaza) return;
+    w.festivalDays = 2;
     const names = ['Festival de Inverno', 'Festa Junina', 'Festival do Rio', 'Carnaval', 'Festa da Colheita', 'Festival de Música'];
     const name = names[w.year % names.length];
-    w.events.emit('festival', plaza?.x ?? w.center.x, plaza?.z ?? w.center.z, 0.9, `${name} reúne moradores e visitantes${plaza ? ' na ' + plaza.name : ''}`, { headline: `${name} movimenta a cidade`, ref: plaza?.id, visual: 1 });
-    // crowd: many citizens head to the festival
-    if (plaza) {
+    w.events.emit('festival', plaza.x, plaza.z, 0.9, `${name} reúne moradores e visitantes na ${plaza.name}`, { headline: `${name} movimenta a cidade`, ref: plaza.id, visual: 1 });
+    // crowd: many citizens head to the festival. Sample every 7th registry slot from a start that moves
+    // with the day (wrapping around), so each festival draws a different part of the city.
+    {
       const C = w.citizens;
       let n = 0;
-      for (let i = 0; i < C.max && n < 300; i += 7) {
+      const start = C.max > 0 ? (w.day * 7919) % C.max : 0;
+      for (let k = 0; k < C.max && n < 300; k += 7) {
+        const i = (start + k) % C.max;
         if (!C.alive[i] || C.state[i] !== 0 || C.age[i] < 8) continue;
         const here = w.buildings.byId.get(C.loc[i]);
         if (!here || here.id === plaza.id) continue;

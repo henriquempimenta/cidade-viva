@@ -103,6 +103,84 @@ describe('amigos e reaproveitamento de índice', () => {
   });
 });
 
+describe('eventos com hora marcada', () => {
+  function collect(w: World) {
+    const evs: SimEvent[] = [];
+    w.events.onEmit = (e) => evs.push(e);
+    return evs;
+  }
+  function stepHours(w: World, hours: number) { for (let s = 0; s < hours * HOUR_SECONDS / 0.5; s++) w.step(0.5); }
+
+  it('o show de fogos de encerramento do festival dispara às 19h, uma vez', () => {
+    const w = world();
+    const evs = collect(w);
+    w.festivalDays = 1;
+    stepHours(w, 24);
+    const shows = evs.filter((e) => e.type === 'fireworks' && e.text.includes('festival'));
+    expect(shows.length).toBe(1);
+    expect(Math.floor((shows[0].t % (HOUR_SECONDS * 24)) / HOUR_SECONDS)).toBe(19);
+  });
+
+  it('o jogo do estádio é anunciado às 15h do dia de jogo sem consumir o sorteio da simulação', () => {
+    const w = world();
+    const evs = collect(w);
+    const st = w.buildings.list.find((b) => b.state === 'done')!;
+    const kind = st.kind;
+    (st as { kind: string }).kind = 'stadium';
+    w.gameDay = w.day;
+    const before = w.rng.next.bind(w.rng);
+    let draws = 0;
+    w.rng.next = () => { draws++; return before(); };
+    // dispara só o hourly de eventos, para medir o sorteio dele isoladamente
+    for (let h = 0; h < 24; h++) { w.hourIdx = Math.floor(w.t / HOUR_SECONDS) + h; w.happen.hourly(); }
+    w.rng.next = before;
+    (st as { kind: string }).kind = kind;
+    const games = evs.filter((e) => e.type === 'stadium_game');
+    expect(games.length).toBe(1);
+    expect(draws).toBe(0);
+  });
+});
+
+describe('festival', () => {
+  function participants(w: World, plaza: Building, day: number) {
+    const picked = new Set<number>();
+    const C = w.citizens;
+    const orig = C.startTrip.bind(C);
+    C.startTrip = (i: number) => { picked.add(i); };
+    (w.happen as unknown as { bestPlaza: () => Building | null }).bestPlaza = () => plaza;
+    w.day = day;
+    w.happen.festival();
+    C.startTrip = orig;
+    return picked;
+  }
+
+  it('festivais em dias diferentes convidam partes diferentes da cidade', () => {
+    const w = world();
+    const plaza = w.buildings.list.find((b) => b.state === 'done')!;
+    for (let n = 0; n < 1500; n++) w.citizens.add({ age: 30, hh: -1 }); // cidade maior que um festival
+    const elsewhere = w.buildings.list.find((b) => b.id !== plaza.id)!;
+    for (let i = 0; i < w.citizens.max; i++) if (w.citizens.alive[i] && !w.buildings.byId.get(w.citizens.loc[i])) w.citizens.loc[i] = elsewhere.id;
+    const a = participants(w, plaza, 4);
+    const b = participants(w, plaza, 16);
+    expect(a.size).toBeGreaterThan(0);
+    expect(b.size).toBeGreaterThan(0);
+    let shared = 0;
+    for (const i of a) if (b.has(i)) shared++;
+    expect(shared / Math.min(a.size, b.size)).toBeLessThan(0.5);
+  });
+
+  it('sem praça nem parque, não anuncia festival', () => {
+    const w = world();
+    const evs: SimEvent[] = [];
+    w.events.onEmit = (e) => evs.push(e);
+    (w.happen as unknown as { bestPlaza: () => Building | null }).bestPlaza = () => null;
+    w.festivalDays = 0;
+    w.happen.festival();
+    expect(evs.filter((e) => e.type === 'festival').length).toBe(0);
+    expect(w.festivalDays).toBe(0);
+  });
+});
+
 describe('visita a um amigo', () => {
   it('não visita quem herdou o índice de um amigo que saiu da cidade', () => {
     const w = world();

@@ -102,6 +102,8 @@ export class Citizens {
   shiftStart = new Float32Array(0);
   workedDay = new Int32Array(0);
   friends = new Int32Array(0);
+  /** generation of each friend slot when the tie was made: a recycled index is someone else */
+  friendGen = new Uint16Array(0);
   tourist = new Uint8Array(0);
   modeCount = [0, 0, 0, 0, 0];
   tripsCompleted = 0;
@@ -166,6 +168,7 @@ export class Citizens {
     { const b = new Float32Array(n * 1); b.set(this.shiftStart);  this.shiftStart = b; }
     { const b = new Int32Array(n * 1); b.set(this.workedDay); b.fill(-1, old * 1); this.workedDay = b; }
     { const b = new Int32Array(n * 3); b.set(this.friends); b.fill(-1, old * 3); this.friends = b; }
+    { const b = new Uint16Array(n * 3); b.set(this.friendGen);  this.friendGen = b; }
     { const b = new Uint8Array(n * 1); b.set(this.tourist);  this.tourist = b; }
     this.bio.length = n; this.agenda.length = n;
     for (let i = n - 1; i >= old; i--) this.free.push(i);
@@ -331,8 +334,18 @@ export class Citizens {
       this.assignStudy(m);
     }
     // friends
-    for (const m of h.members) for (let k = 0; k < 3; k++) if (this.count > 10) this.friends[m * 3 + k] = this.randomCitizen();
+    for (const m of h.members) for (let k = 0; k < 3; k++) if (this.count > 10) {
+      const f = this.randomCitizen();
+      this.friends[m * 3 + k] = f;
+      this.friendGen[m * 3 + k] = f >= 0 ? this.gen[f] : 0;
+    }
     return h;
+  }
+
+  /** the friend stored in slot k, or -1 if that person died or the index now belongs to someone else */
+  friendAt(k: number): number {
+    const f = this.friends[k];
+    return f >= 0 && this.alive[f] && this.gen[f] === this.friendGen[k] ? f : -1;
   }
 
   randomCitizen(): number {
@@ -473,8 +486,8 @@ export class Citizens {
       case Act.Eat: dest = h.money > 80 && r.chance(0.6) ? cat('eat') : home; dur = HOUR_SECONDS * r.range(0.6, 1.4); break;
       case Act.Shop: dest = cat('shop'); dur = HOUR_SECONDS * r.range(0.4, 1.2); if (!dest) w.economy.unservedShopping++; break;
       case Act.Visit: {
-        const f = this.friends[i * 3 + r.int(0, 2)];
-        const fh = f >= 0 && this.alive[f] ? this.households.get(this.hh[f]) : null;
+        const f = this.friendAt(i * 3 + r.int(0, 2));
+        const fh = f >= 0 ? this.households.get(this.hh[f]) : null;
         dest = fh ? w.buildings.byId.get(fh.home) ?? null : cat('park');
         dur = HOUR_SECONDS * r.range(1, 2.5);
         break;

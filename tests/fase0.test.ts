@@ -83,3 +83,50 @@ describe('cobrança de compras', () => {
     expect(h.money).toBe(475);
   });
 });
+
+describe('amigos e reaproveitamento de índice', () => {
+  it('um amigo cujo índice foi reaproveitado por outra pessoa deixa de ser amigo', () => {
+    const w = world();
+    const C = w.citizens;
+    let k = -1;
+    for (let j = 0; j < C.max * 3; j++) if (C.friendAt(j) >= 0) { k = j; break; }
+    expect(k).toBeGreaterThanOrEqual(0);
+    const f = C.friends[k];
+    C.remove(f);
+    expect(C.friendAt(k)).toBe(-1);
+    // o mesmo índice volta a ser usado por um recém-chegado
+    let reused = -1;
+    for (let n = 0; n < 50 && reused !== f; n++) reused = C.add({ age: 30, hh: -1 });
+    expect(reused).toBe(f);
+    expect(C.alive[f]).toBe(1);
+    expect(C.friendAt(k)).toBe(-1);
+  });
+});
+
+describe('visita a um amigo', () => {
+  it('não visita quem herdou o índice de um amigo que saiu da cidade', () => {
+    const w = world();
+    const C = w.citizens;
+    const { h, home, i, shop } = setup(w);
+    // um morador de outro domicílio, com casa própria
+    let f = -1, fHome = -1;
+    for (const hh of C.households.values()) {
+      if (hh === h || hh.home === home.id) continue;
+      const m = hh.members.find((x) => C.alive[x] && !C.tourist[x]);
+      if (m !== undefined && w.buildings.byId.get(hh.home)) { f = m; fHome = hh.home; break; }
+    }
+    expect(f).toBeGreaterThanOrEqual(0);
+
+    // vínculo válido: a visita vai até a casa dele
+    for (let k = 0; k < 3; k++) { C.friends[i * 3 + k] = f; C.friendGen[i * 3 + k] = C.gen[f]; }
+    C.loc[i] = shop.id;
+    C.perform(i, Act.Visit, shop, home, h, 19);
+    expect(C.tripDest[i]).toBe(fHome);
+
+    // mesmo índice, outra geração: é outra pessoa, e a visita não vai até lá
+    for (let k = 0; k < 3; k++) C.friendGen[i * 3 + k] = (C.gen[f] + 1) & 0xffff;
+    C.loc[i] = shop.id;
+    C.perform(i, Act.Visit, shop, home, h, 19);
+    expect(C.tripDest[i]).not.toBe(fHome);
+  });
+});

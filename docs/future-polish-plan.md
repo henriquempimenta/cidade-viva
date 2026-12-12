@@ -1,17 +1,64 @@
-# Planejamento Futuro — Vida nas Edificações, Platôs, Cadeias Produtivas, Vias & Mercado de Veículos
+# Planejamento Futuro — Encontros, Horários, Lugares, Cadeias Produtivas, Vias & Veículos
 
-> **Status:** Apenas planejamento arquitetural (sem desenvolvimento iniciado).
-> **Base analisada:** `master` (`134c81a`; código idêntico a `89f7144` — os commits seguintes só tocam este documento), após integração da Frente 5 (`procgen-buildings`, lotes rentes à calçada e desapropriação financiada em dívida).
+> **Status:** planejamento. A Fase 0 (correções da simulação) foi implementada na branch `fase0/correcoes-simulacao`. Os demais planos não começaram.
+> **Base analisada:** `master` (`30d909c`; código idêntico a `89f7144` — os commits seguintes só tocam este documento), após integração da Frente 5 (`procgen-buildings`, lotes rentes à calçada e desapropriação financiada em dívida). As referências `arquivo:linha` dos Planos A–F são dessa base. As da Fase 0 e dos Planos G–J são da branch `fase0/correcoes-simulacao`, que desloca algumas linhas de `citizens.ts`.
 > **Revisão contra o código (2026-12-10):** todas as referências `arquivo:linha`, fórmulas e afirmações de "estado atual" foram conferidas e corrigidas no corpo do texto; os achados que mudam premissas e a solução adotada para cada um estão em [Revisão contra o código e soluções](#revisão-contra-o-código-e-soluções-2026-12-10).
 > **Decisões registradas (2026-12-10):** as 13 perguntas em aberto foram respondidas e incorporadas aos planos — ver [Decisões](#decisões-registradas-em-2026-12-10). A decisão sobre falta de insumo gerou o novo **Plano F**.
+> **Direção revista (2026-12-12):** a ordem de execução passa a ser a dos marcos em [Direção e ordem de execução](#direção-e-ordem-de-execução-2026-12-12): Fase 0 → Marco 0 (uma visita) → H1–H3 e experimento do relógio → Marco 1 (uma promessa) → Marco 2 (uma esquina) → Marco 3 (uma feira) → Marco 4 (uma obra) → Marco 5 (uma geração). Os Planos A–F continuam como referência de engenharia. Os novos Planos G–J vêm das propostas de 2026-12-12. Achados e correções estão em [Revisão contra o código (2026-12-12)](#revisão-contra-o-código-2026-12-12--fase-0), e os refinamentos das decisões, em [Refinamentos](#refinamentos-2026-12-12).
 
-Este documento consolida seis frentes futuras de polimento visual e de simulação urbana no *Cidade Viva*:
+Este documento consolida dez frentes futuras de simulação urbana, direção de câmera e polimento visual no *Cidade Viva*:
 1. **[Plano A](#plano-a--vida-veicular-nas-edificações-garagens-subsolo--estacionamento-físico)** — conservação física de carros e motos, limite real de vagas por edifício, estacionamento subterrâneo em alta densidade, reuso dos modelos de `vehicleGeom.ts` e preparação para animação de estacionamento.
 2. **[Plano B](#plano-b--terraplanagem-de-platôs-planos-12-m-nivelados-à-altura-da-rua)** — terreno aproximadamente plano sob e ao redor (`1–2 m`) de cada edificação, união de platôs entre construções próximas e alinhamento estrito à cota da rua.
 3. **[Plano C](#plano-c--economia-real-comércio--indústria-estoques-tipificados-frete--exportação)** — acoplamento real entre comércio local e indústrias, estoques distintos por tipo de mercadoria e perfil de loja, vantagem econômica de frete no mercado local, transbordo automático para exportação na saturação e importação como válvula de segurança.
 4. **[Plano D](#plano-d--acoplamento-qualidade-das-estradas--manutenção-velocidade-e-risco-veicular)** — fechar o ciclo entre desgaste real do pavimento (`REdge.wear`), desgaste/manutenção de carros, ônibus e frotas de carga, velocidade/roteamento, risco de panes/colisões e priorização inteligente do recapeamento municipal.
 5. **[Plano E](#plano-e--mercado-de-veículos-concessionárias-seminovos-venda-e-cadeia-automotiva)** — compra e venda reais de carros e motos novos e usados, concessionárias com estoque/pátio físico, revenda em aperto financeiro ou na troca por carro novo e acoplamento à cadeia industrial/importação.
 6. **[Plano F](#plano-f--modelo-linear-de-decisão-das-empresas-indústria-comércio-serviços)** — modelo linear barato de demanda esperada e sensibilidade a preço para cada empresa decidir quanto produzir/comprar, de onde abastecer (estoque, local, importação), para onde vender (local, exportação) e quando expandir ou encolher.
+7. **[Plano G](#plano-g--a-vida-entre-duas-pessoas-visitas-convites-e-encontros)** — registro de visitas, convites, espera e encontros entre duas pessoas, com identidade estável dos vínculos.
+8. **[Plano H](#plano-h--horários-e-rotinas)** — horários de funcionamento, rotinas e turnos individuais, partida antecipada, compromissos agendados e o experimento da duração do dia.
+9. **[Plano I](#plano-i--a-esquina-que-virou-feira)** — ponto habitual e banca temporária que podem nascer, mudar de lugar ou sumir conforme a freguesia.
+10. **[Plano J](#plano-j--direção-memória-e-retorno-ao-mesmo-lugar)** — diretor que começa e retoma histórias em aberto, e memória de endereços ("aqui era o armazém").
+
+---
+
+## Direção e Ordem de Execução (2026-12-12)
+
+> **Origem:** propostas externas *Aqui era o armazém* (11/12), *A um metro de distância* (v2, 12/12) e *Plano H — Horários e rotinas* (12/12), acompanhadas de dados de 24 dias de simulação em três cidades. As afirmações sobre o código e os números recalculados a partir dos CSV foram conferidos. As correções feitas na revisão estão nos Planos F, G, H e na [revisão de 2026-12-12](#revisão-contra-o-código-2026-12-12--fase-0).
+
+### Critério central
+O trabalho passa a ser priorizado pela **vontade de continuar olhando**. O espectador acompanha uma intenção ainda em aberto, como uma visita, uma conexão de ônibus ou a primeira venda da manhã, e quer saber como termina.
+
+A cena de referência aconteceu no vale, semente 1234:
+- Luana sai de bicicleta para visitar Renato, e ele sai a pé para o festival.
+- Os dois passam a 1,1 m um do outro.
+- Ela chega à casa dele, que está vazia.
+
+O simulador já produzia tudo isso. Faltava registrar e mostrar.
+
+Consequências:
+- Cada marco termina numa experiência observável e pode ser interrompido sem obrigar o restante do plano.
+- Os Planos A–F continuam como **referência de engenharia**. Cada fase deles entra quando um marco precisa dela, em recortes menores (um quarteirão, um produto, um pátio cívico). A ordem da [Sinergia](#sinergia-entre-os-planos-a-b-c-d-e-e-f) continua valendo apenas como dependência técnica.
+- Ficam adiados até surgir uma situação concreta: garagem subterrânea (A3+), mercado automotivo completo (E2+), modelo de preço aplicado a todas as empresas (F1b+), grandes terminais, porto e aeroporto.
+- **Custo computacional não é o fator decisivo nesta etapa** (decisão de 2026-12-12). Ele é medido e registrado, mas não veta uma mudança que melhore a cena.
+
+### Ordem de execução
+
+| Etapa | Entrega verificável | Planos | Condição para seguir |
+|---|---|---|---|
+| **Fase 0 · Correções** | Cobrança na chegada e pelo preço corrigido. Vínculo de amizade com geração. Horários de fogos e jogo que disparam. Festival sem praça não é anunciado e o público é sorteado de forma variada. Diretor com plano de reserva. | C, G, H, J | Testes de `tests/fase0.test.ts` e suíte atual sem regressão, inclusive os gates de estabilidade. Ver a [revisão de 2026-12-12](#revisão-contra-o-código-2026-12-12--fase-0). |
+| **Marco 0 · Uma visita** | Registro de visita somente leitura (par exato, destino, instantes, presença). Diretor que acompanha uma partida ao vivo e volta ao resultado. | G0, J1 | Mundo igual com o observador ligado e desligado, verificado por teste de estado e eventos. O espectador entende o que aconteceu sem narração inventada. |
+| **H1–H3 + relógio** | Horários de funcionamento, rotinas individuais e partida antecipada. Depois, comparação entre dias de 2.400 s e de 14.400 s. | H | As quatro verificações do [Plano H, item 6](#6-experimento-do-relógio-depois-da-h3). A escala é fixada antes da H4. |
+| **Marco 1 · Uma promessa** | Identidade estável, visita combinada ou espontânea, espera, atividade cumprida e festival com horário e lugar agendados. | G1, H4–H5 | Convites aumentam a presença em relação a visitas espontâneas equivalentes, sem sacrificar compromissos básicos nem a liberdade de recusar. |
+| **Marco 2 · Uma esquina** | Num mesmo quarteirão: porta conectada, parada ou praça, vaga de carga, mercearia e primeiro pedido regional. | A, B, C (recortes) | Caminho contínuo. Estoque e dinheiro conciliados em caso de sucesso, falha e demolição. |
+| **Marco 3 · Uma feira** | Ponto habitual, montagem e retirada de uma banca, reposição e freguesia. | I, C, F1a | A banca pode prosperar, mudar de lugar ou sumir em função de clientes e custos. Nem toda cidade precisa produzir todos os finais. |
+| **Marco 4 · Uma obra** | Mudança de acesso, manutenção de corredor, desvio e volta ao mesmo enquadramento. | D, B, J2 | Antes e depois para as mesmas pessoas, com erro de previsão e saídas da amostra. |
+| **Marco 5 · Uma geração** | Mercado de usados, novas empresas, terreno complexo, indústria local e conexões regionais adicionais. | A–F, conforme a pressão observada | Cada expansão muda uma escolha que o espectador reconhece. Medir o benefício antes de aumentar a complexidade. |
+
+### Como testar
+1. **90 segundos:** mostrar o diretor atual e o proposto em ordem alternada, no mesmo trecho de simulação, com sementes diferentes da usada no filme. Perguntar "o que vai acontecer?" antes do fim e "para onde você voltaria?" depois. Meta exploratória: 3 de 5 pessoas querem rever um sujeito ou lugar identificável.
+2. **Sem legenda:** verificar se dá para distinguir quem partiu, quem esperou e onde os caminhos divergiram.
+3. **Mundo indiferente:** com a mesma versão, semente e número de passos, o observador ligado, desligado ou seguindo alvos diferentes produz o mesmo estado e os mesmos eventos. Tempo de passo, memória e mensagens são medidos à parte.
+4. **O que não aconteceu:** cidade sem praça, amigo que muda de casa, convite recusado, espera que termina cedo, comércio sem comprador, linha sem vaga e obra cancelada. Nenhum desses casos pode virar encontro, venda ou inauguração por conveniência narrativa.
+5. **Regras novas:** comparar vale 1234, litoral 42, serra 1234 e um conjunto reservado de sementes. Medir por bairro, renda, modo e tempo de viagem. Publicar também as recusas, as tentativas que deixaram de ocorrer e as famílias excluídas.
 
 ---
 
@@ -109,7 +156,9 @@ Deixar os 3 pontos por âncora desde a Fase 1 evita qualquer retrabalho futuro:
 - **Limitação por distância & anti-colisão:** ativo apenas perto da câmera (`< 160 m`); trava simples `apronLock` por portal/driveway (1 veículo manobrando por vez).
 
 ### 8. Roadmap Incremental do Plano A
-- [ ] **Fase A1a — Entidade de veículo (1 por domicílio):** `src/sim/vehicles.ts` espelhando o carro atual, cor e tipo persistentes, cor no snapshot (`variant | color << 8`).
+> **Ordem revista (2026-12-12):** a A1b começa pelo quarteirão do Marco 2: residência, comércio, parada e um pátio público em operação. O meio-fio tem uso por horário (Decisão 2 refinada). Vários veículos, subsolo e manobra detalhada vêm depois da conservação e da pressão observada por vagas.
+
+- [ ] **Fase A1a — Entidade de veículo (1 por domicílio):** `src/sim/vehicles.ts` espelhando o carro atual, cor e tipo persistentes, cor no snapshot (`variant | color << 8`) **só na serialização**. `Traffic.spawn()` usa a variante para o comprimento físico (`vehiclePhysicalLen`), e o seletor de modelos trata `0` como o carro antigo; com a cor embutida antes disso, o valor identificaria outro modelo. Decodificar antes de escolher a malha e preservar o significado do campo nos ônibus. Testar o mesmo modelo com cores diferentes, uma picape, uma moto e um ônibus.
 - [ ] **Fase A1b — Vagas reais + meio-fio + cívicos + vários veículos:** `parkedCar()` + âncoras `parkingBay`/`garagePortal`, `parkingSpec` autoritativo com teste de contrato, garagem fechada sem depender de `L`, pátios nos 46 tipos legados, vagas de meio-fio e `ParkingIndex`, vários veículos por domicílio, `capacityLeft()` real, render instanciado via diff incremental e exibição no painel do edifício.
 - [ ] **Fase A2 — Transbordo, Fim dos Teleportes e Escolha Modal:** estacionamento em quarteirão vizinho com trecho final a pé, fim dos teleportes (`switchToWalk`, demolição, oficina via guincho) e pressão de vagas na escolha modal.
 - [ ] **Fase A3 — Motos Dedicadas, Oficinas e Edifícios-Garagem:** mini-vagas de moto, carros em reparo visíveis em oficinas reais (perfil `workshop`) e eventual emergência de edifícios-garagem em centros saturados.
@@ -277,7 +326,7 @@ Para cada bem `g`, há um preço de referência externo (`worldPrice[g] * priceI
   - Cidades vocacionadas para serviços/turismo (ou vilas iniciais na Era 0 sem siderúrgica/eletrônicos) nunca travam: importam automaticamente pela rodovia/ferrovia/porto pagando frete maior, mantendo lojas abastecidas com tráfego real de caminhões entrando pela rodovia regional.
 
 ### 6. Consumo dos Cidadãos e Modelo de Dados Leve (Worker)
-- **Consumo no varejo (`Economy.spend()`, `src/sim/economy.ts:79-86`, chamado na escolha da agenda em `citizens.ts:479`):** hoje toda ida a `com`/`restaurant` (`Act.Eat` → 18, `Act.Shop` → 25, demais → 12, `× priceIndex`) debita a família e credita `b.revenue` no momento em que o destino é escolhido, sem checar estoque; turistas gastam por um caminho separado (`tourism.ts:148-149`). Proposta: cada visita (`Act.Shop`, `Act.Eat`, `Act.Bar`) consome `1` unidade do estoque compatível com o motivo da ida (fome → `food`; compras gerais → `goods`; renda média/alta → `goods`/`electronics`), nos dois caminhos. Se a loja estiver em `stockout`, a venda falha/cai e reduz a satisfação do cliente. `Economy.unservedShopping` **já existe** (`economy.ts:17`, incrementado em `citizens.ts:458` quando não há loja alcançável, alimenta `d.com` em `economy.ts:340` e decai `× 0,3`); para não misturar "não há loja" com "loja sem prateleira", o *stockout* deve ganhar contador próprio (ex.: `stockoutShopping[g]`).
+- **Consumo no varejo (`Economy.spend()`, `src/sim/economy.ts:80-88`):** desde a Fase 0, a cobrança acontece **na chegada** ao destino escolhido (`Citizens.arrive()`), ou na hora, se a pessoa já está no prédio. O valor vem de `purchaseOf()` (`Act.Eat` → 18, `Act.Shop` → 25, `Bar`/`Culture`/`Beach` → 12, `× priceIndex`), e o saldo é conferido contra o preço final. Ida ao trabalho num comércio não compra, e viagem desviada não paga. Ainda não há estoque; turistas gastam por um caminho separado (`tourism.ts:148-149`). Proposta: cada visita (`Act.Shop`, `Act.Eat`, `Act.Bar`) consome `1` unidade do estoque compatível com o motivo da ida (fome → `food`; compras gerais → `goods`; renda média/alta → `goods`/`electronics`), nos dois caminhos. Se a loja estiver em `stockout`, a venda falha/cai e reduz a satisfação do cliente. `Economy.unservedShopping` **já existe** (`economy.ts:17`, incrementado em `citizens.ts:487` quando não há loja alcançável, alimenta `d.com` em `economy.ts:340` e decai `× 0,3`); para não misturar "não há loja" com "loja sem prateleira", o *stockout* deve ganhar contador próprio (ex.: `stockoutShopping[g]`).
 - **Estrutura compacta em `Building`:** substituir os escalares `stockIn`/`stockOut` por vetores fixos de 6 floats (`Float32Array(6)` para `stockIn`, `stockInCap`, `stockOut`, `stockOutCap`) + `profile` (Plano C, item 4) e os campos do Plano F (item 4 daquele plano).
 - **Despacho horário (`SupplyChain.hourly()`):**
   1. Indústrias convertem `stockIn` (ou insumo importado com custo maior) + trabalhadores + energia em `stockOut`.
@@ -289,7 +338,41 @@ Para cada bem `g`, há um preço de referência externo (`worldPrice[g] * priceI
   - **Comércio:** ramo (`Mercado`, `Eletrônicos`, `Loja Mista`, etc.), barras de estoque por tipo, `% fornecedor local vs. importação` e alerta de prateleira vazia.
   - **Crônica:** eventos emergentes de saturação exportadora, gargalo de abastecimento por trânsito ou substituição de importações.
 
+### 6a. A Ida à Loja, o Pedido e o Terminal (revisão 2026-12-12)
+- **Uma ida à loja tem três momentos:**
+  - **Intenção:** bem, quantidade, limite de gasto e prazo. O motivo da visita fica separado do tipo do prédio.
+  - **Escolha:** poucas opções, comparadas por preço anunciado, tempo de acesso e histórico de atendimento, sem informação perfeita sobre o estoque futuro.
+  - **Atendimento:** validar destino, produto, preço final e saldo; debitar, baixar o estoque e creditar uma vez.
+
+  Os motivos de falha ficam separados: `sem loja`, `sem rota`, `sem saldo`, `preço recusado`, `fechado` (Plano H) e `sem produto`. Só o último conta como demanda reprimida por estoque. Refeição frustrada não sacia, nem em `decayNeeds` nem na projeção do inspetor; a refeição em casa continua até existir uma despensa calibrada. Primeiro produto: alimento para levar numa mercearia, com mercadoria regional pela rodovia.
+- **O pedido existe sem o caminhão:** cada pedido é um registro próprio (id, bem, quantidade, vendedor, comprador, preço, frete, prazo, estado, tentativa). O veículo só transporta uma tentativa e é referenciado por índice e geração. Estados:
+  - *aceito:* reserva estoque na origem e espaço e verba no destino;
+  - *embarcado:* sai da origem e entra em trânsito uma vez, só com partida confirmada;
+  - *recebido:* credita o estoque e liquida mercadoria e frete uma vez; uma confirmação repetida é inofensiva;
+  - *interrompido:* a carga continua em trânsito, o restante é replanejado a partir do ponto da interrupção, e uma tentativa antiga nunca liquida a nova;
+  - *cancelado ou perdido:* libera as reservas, ou registra o retorno ou a perda e quem paga.
+- **Armadilhas encontradas no código:**
+  - o despacho de carga ignora o resultado de `Traffic.spawn()` (`rail.ts:1002`);
+  - `immobilizeVehicle()` (`incidents.ts:664`) sobrescreve `pKind`/`pId`/`pAux` com os dados da ocorrência. É preciso salvar o pedido antes e não guardar o id só em `aux`;
+  - o roteador pode devolver `null` por falta de orçamento de cálculo. Nesse caso, reprogramar de forma determinística;
+  - com a malha desconectada, tentar outra origem, esperar ou cancelar com prazo;
+  - com veículos demais, enfileirar por prazo e id. A viagem virtual só entra depois de uma espera limitada.
+- **Gateway rodoviário:** `World.entryNode()` (`world.ts:583`) sorteia uma ponta com o gerador do mundo e pode devolver `-1`. Para o frete:
+  - enumerar as duas pontas válidas;
+  - conferir o sentido (`carPlanFromNode`/`carPlanToNode`);
+  - comparar o custo entregue e desempatar por id.
+
+  Consultar o inspetor nunca consome o gerador nem mexe no cache de rotas. A rodovia regional, com prazo, custo e volume máximo por janela, vem antes da decisão de importar: é antecipada da C2 para o Marco 2.
+- **Terminal operacional:** `this.terminal` é preenchido quando a obra **começa** (`rail.ts:904`), e as paradas e o bônus já leem essa referência. Usar uma única regra de "operacional" (existe, está concluído, acessível e em operação) para frequência, paradas, benefício, cotações e embarques. A carga no pátio só vira exportação quando embarca no trem.
+- **Contas:**
+  - nos negócios convertidos, retirar a receita sintética substituída (fechamento diário em `economy.ts`);
+  - rever a parcela de alimentação no custo de vida quando ela ficar explícita;
+  - não cobrar duas vezes a despesa doméstica, o salário e o frete;
+  - identificar o agente externo que paga pela exportação.
+
 ### 7. Roadmap Incremental do Plano C
+> **Ordem revista (2026-12-12):** a C1 começa pelo recorte do Marco 2: um produto (alimento para levar), uma mercearia e mercadoria regional pela rodovia. O registro de pedidos (item 6a) é pré-requisito do `P_CARGO` real. Fazenda e processamento locais entram quando existirem.
+
 - [ ] **Fase C1 — Taxonomia de Bens, Perfis & Estoque Real:** definir os 6 `GoodId`, `Building.profile` decidido no sim com tabela `src/shared/retail.ts` (estoque + arquétipos + nome), filtro de arquétipos no `resolve.ts`, ativar `stockIn`/`stockOut` tipificados, fazer `P_CARGO` transferir estoque/receita de verdade (novo ramo em `World.vehicleArrived()`), conectar `Economy.spend()` e o gasto turístico ao consumo de estoque, e criar jazidas + `mine` e `mall` no `runMarket()`.
 - [ ] **Fase C2 — Frete, Gateways & Importação:** custo de transporte por distância/congestionamento/desgaste, gateway rodoviário desde a Era 0 via `entryNode()`, terminal ferroviário só quando construído (com economia de frete no benefício da proposta), `port` e `airport` pelos caminhos do item 2a, e importação como válvula de segurança.
 - [ ] **Fase C3 — `warehouse` Hub & UI:** papel real de última milha do `warehouse` (`Truck → Van`), painel de inspeção detalhado e crônicas econômicas. A demanda dirigida por bem (antes prevista aqui) passa a ser o Plano F2.
@@ -329,6 +412,8 @@ Fechar o ciclo econômico e físico entre o sistema já existente de desgaste de
    - Crônica alertando quando a média de desgaste pavimentado ultrapassar `0,55` (aumento de panes e gasto em oficinas). Hoje o único evento ligado a pavimento é `road_maintenance`, emitido no recapeamento (`cityhall.ts:93-95`, no máximo 1 a cada 7 dias).
 
 ### 3. Roadmap Incremental do Plano D
+> **Revisão (2026-12-12):** `-20%` passa a ser o teto candidato (Decisão 11 refinada). A D1 compara `0%`, `10%` e `20%` em cenários pareados, aplicando a redução uma única vez no cálculo por veículo, sem contar de novo a mesma perda como fila. Se o desgaste afetar incidentes, medir a incidência por distância exposta. É o Marco 4.
+
 - [ ] **Fase D1 — Acoplamento de Desgaste & Velocidade:** substituir `tripDirt` por `tripRoughness` em `citizens.ts`, acoplar `avgRouteWear` ao `fleetWear` em `transit.ts` e aplicar a penalidade de velocidade (teto `-20%`, ponderada por peso e velocidade) em `freeSpeed()` e no `vmax` do `Traffic`.
 - [ ] **Fase D1b — Frota de carga (depois do Plano C1):** `Building.fleetWear` por empresa, panes de caminhão, frete encarecido por desgaste e desgaste da via ponderado por peso.
 - [ ] **Fase D2 — Risco de Incidentes, Recapeamento Inteligente & UI:** integrar `e.wear` em panes/colisões (`incidents.ts`), atualizar a fila de prioridade de recapeamento (`cityhall.ts`), expor condição na UI e validar por testes determinísticos (`wear = 0,05` vs. `wear = 0,90`) mantendo verdes os gates de `tests/stabilityGates.test.ts` (hoje há **um** gate de 40 dias — "saúde de fluxo", `stabilityGates.test.ts:50-53` — e os demais rodam até o dia 20). Sugestão: depois do Plano C, um segundo gate de 40 dias para a economia (gasto de oficina por família e caixa das transportadoras dentro de faixas), porque o efeito do desgaste só aparece depois de semanas de jogo.
@@ -390,6 +475,7 @@ Evoluir o atual ciclo abstrato de compra/aposentadoria para um **mercado vivo de
 ## Plano F — Modelo Linear de Decisão das Empresas (Indústria, Comércio, Serviços)
 
 > **Status:** abordagem aprovada em 2026-12-10 (demanda linear `D̂(p) = a − b·p`, custo em degraus estoque → local → importação, escolha do degrau de maior lucro).
+> **Revisão (2026-12-12):** Decisão 7 refinada. A curva linear entra primeiro em **modo de observação**, ao lado de uma política simples de reposição (item 3.7), e a exportação passa a ter comprador com volume limitado. A fórmula de preço foi corrigida, porque o intervalo podia ficar vazio (item 3.3).
 
 ### 1. Objetivo
 Responder à Decisão 7 — *quando falta insumo, a indústria importa ou reduz a produção?* — com um modelo **barato e determinístico** em que a escolha depende da demanda esperada e da sensibilidade ao preço, e usar o mesmo modelo no comércio e nos escritórios. Não precisa ser fiel à realidade; precisa alocar recursos de forma coerente e explicável:
@@ -420,23 +506,28 @@ Somando o custo de produção por unidade (salários ÷ produtividade), isso dá
 
 #### 3.3 Decisão do dia (no máximo 4 avaliações)
 Para cada faixa `k` (usar as fontes até `k`):
-1. **Preço:** `p_k = clamp((a/b + c_k) / 2, max(1,05 · c_k, p_x), 1,40 · c_k)` — o preço ótimo de uma demanda linear, com margem entre `5%` e `40%` e nunca abaixo do preço líquido de exportação `p_x` (não vale vender aqui mais barato do que lá fora).
-2. **Venda local:** `q_k = min(Q_k, D̂(p_k))`, onde `Q_k` é a quantidade disponível usando as fontes até `k`.
-3. **Exportação:** se `p_x > c_k` e há gateway (Plano C, item 5.B), exporta `x_k = Q_k − q_k`.
+1. **Preço doméstico:** `p_k = clamp((a/b + c_k) / 2, 1,05 · c_k, 1,40 · c_k)` — o preço ótimo de uma demanda linear, com margem entre `5%` e `40%`. O intervalo nunca é vazio. Com `b = 0` ou `a ≤ 0` (sem demanda estimada), a venda local é zero e não há divisão por `b`.
+2. **Exportação limitada:** o comprador externo aceita no máximo `X_k` unidades por janela, que é a demanda externa do bem limitada pela capacidade do gateway até o próximo despacho (Plano C, item 5.B). Só se exporta se `p_x > c_k`.
+3. **Alocação:** `Q_k` é a quantidade disponível usando as fontes até `k`, e cada unidade vai para o canal que paga mais.
+   - Se `p_x ≥ p_k`, exporta primeiro, `x_k = min(Q_k, X_k)`, e vende `q_k = min(Q_k − x_k, D̂(p_k))` no mercado local.
+   - Senão, vende primeiro `q_k = min(Q_k, D̂(p_k))` e exporta `x_k = min(Q_k − q_k, X_k)`.
+   - Unidades sem saída ficam em estoque ou não são produzidas.
+
+   *Correção de 2026-12-12:* a versão anterior usava o piso `max(1,05 · c_k, p_x)`. Com `c = 10` e `p_x = 16`, o piso 16 passava do teto 14, e o intervalo ficava vazio. O piso externo também valia para todas as unidades, mesmo que o comprador de fora só levasse duas.
 4. **Lucro:** `π_k = p_k · q_k + p_x · x_k − custo das unidades usadas (das faixas mais baratas primeiro) − custo fixo`.
 
-A empresa escolhe o `k` de maior `π_k`. Se nenhum cobre o custo variável, produz o mínimo (mantém a planta; a falência continua pela regra de `badDays`). A saída do dia é: quantidade a produzir, preço, pedido por fonte (os pedidos locais viram caminhões `P_CARGO`; o de importação, caminhões entrando pelo gateway) e quantidade a exportar.
+A empresa escolhe o `k` de maior `π_k`, incluindo `k = 0` (não produzir nem comprar). Se nenhum cobre o custo variável, produz o mínimo (mantém a planta; a falência continua pela regra de `badDays`). A saída do dia é: quantidade a produzir, preço, pedido por fonte (os pedidos locais viram caminhões `P_CARGO`; o de importação, caminhões entrando pelo gateway) e quantidade a exportar.
 
 **Como isso responde à Decisão 7:**
 - **Siderúrgica sem minério local:** a única faixa é a importação. Se o preço que a demanda de aço sustenta cobre `c_imp`, ela importa e mantém a produção; se não, a melhor faixa é produzir pouco ou nada.
 - **Sensibilidade ao preço decide:** bem pouco sensível (`food`, `ε = 0,3`) repassa o custo do insumo importado e continua produzindo; bem muito sensível (`electronics`, `ε = 1,3`) perde vendas se subir o preço, então reduz a produção.
 - **Insumo local parcial:** a fábrica de alimentos usa primeiro a `agri` das fazendas próximas e só importa o resto se a unidade extra ainda der lucro.
-- **Saturação vira exportação:** quando a demanda local já não paga a próxima unidade melhor que `p_x`, o excedente sai pelo gateway — sem limiar fixo.
+- **Saturação vira exportação:** quando a demanda local já não paga a próxima unidade melhor que `p_x`, o excedente sai pelo gateway até o volume que o comprador externo aceita, sem limiar fixo.
 
 #### 3.4 Comércio
 - Mesmo modelo, em que "produzir" é revender: as fontes são fábricas/armazéns locais ou importação, e o custo de produção é o salário da loja.
 - **Pedido de reposição:** `pedido = D̂(p) · (prazo de entrega + 1 dia de segurança) − estoque − pedidos a caminho`, feito à fonte mais barata com estoque. Concessionárias (Plano E) usam a mesma regra com o bem `vehicles`.
-- **Estoque parado:** se o estoque passa de 3 dias de `D̂`, o preço cai até `max(c, p_x)` (liquidação) antes de qualquer novo pedido.
+- **Estoque parado:** se o estoque passa de 3 dias de `D̂`, o preço entra em liquidação antes de qualquer novo pedido. Ele cai até `c`, ou só até `p_x` enquanto houver comprador externo com volume disponível.
 - **Perfil da loja (Plano C, item 4):** o sorteio do perfil de uma loja nova usa o `unmetProfit` (item 3.6) de cada ramo no bairro.
 
 #### 3.5 Escritórios e serviços
@@ -449,6 +540,17 @@ A empresa escolhe o `k` de maior `π_k`. Se nenhum cobre o custo variável, prod
 - Somando por bem e por região: `unmetProfit[g]` = lucro perdido por falta de capacidade + economia possível ao trocar importação por produção local (`(c_imp − c_local_estimado) · quantidade importada`).
 - `runMarket()` passa a sortear o tipo industrial/comercial com peso proporcional a `unmetProfit` (com um piso pequeno para manter a variedade), no lugar dos pools fixos. É isso que faz surgir a `mine` quando o minério importado sai caro, ou o `mall` quando sobra demanda de `goods`/`electronics` (Plano C, item 2a).
 - `d.com`/`d.ind`/`d.off` continuam controlando o **volume** de obras em F1 e passam a ser derivados desses sinais em F2.
+
+#### 3.7 Modo de Observação e Política de Reposição (revisão 2026-12-12)
+- **F1a — observação:** o modelo calcula preço, fonte e quantidade a partir de registros fechados, sem disputar estoque, consultar rotas nem influenciar clientes. As decisões reais vêm de uma política simples de reposição: necessidade até a próxima entrega confiável, mais uma reserva pelo erro recente, menos o estoque livre e as entradas confirmadas que chegam a tempo. Comparar previsão e resultado.
+- **Demanda que não aconteceu × demanda impossível:** estimar a procura com as vendas e com as recusas por falta de produto **com intenção e saldo válidos**. Deduplicar novas tentativas do mesmo pedido. Horário fechado, falta de rota e falta de saldo não contam como demanda reprimida; marcam o período como informação incompleta.
+- **Ativação (F1b):** só depois de mundos pareados mostrarem o efeito real de preços diferentes. Exemplo: duas lojas equivalentes, só uma sobe o preço, e parte das vendas migra ou desiste. Uma sugestão calculada sobre o histórico de outra política não estima sozinha o efeito de adotá-la.
+- **Caixa:**
+  - capital inicial explícito e limite de compras por empresa;
+  - a receita automática por trabalhador só sai nos fluxos migrados;
+  - uma conta externa para importação e exportação;
+  - o estoque pago tem valor (custo histórico × custo de reposição).
+- **Ampliar** só a política que melhorar a disponibilidade sem destruir o caixa, a variedade de empresas e o acesso das famílias de baixa renda.
 
 ### 4. Custo Computacional e Dados
 - Por empresa e bem: `a`, `b`, `p`, estoque, pedidos a caminho, vendas (média), demanda perdida (média), capacidade-sombra — 8 `Float32`. Com até 6 bens por empresa, 48 floats; 5.000 empresas ≈ 1 MB.
@@ -471,13 +573,349 @@ A empresa escolhe o `k` de maior `π_k`. Se nenhum cobre o custo variável, prod
 - Se a sensibilidade fixa da tabela ficar artificial, a F3 permite estimar `b` por empresa com regressão linear recursiva (3 floats a mais), limitada a `±50%` do valor da tabela.
 
 ### 8. Roadmap Incremental do Plano F
-- [ ] **Fase F1 — Indústria e comércio com sensibilidade fixa (junto com C1/C2):** `src/sim/firmModel.ts` com `D̂(p)`, aprendizado de `a`, curva de custo em faixas, decisão importar × reduzir × exportar, pedido de reposição do comércio e preços. Os limiares do Plano C viram travas. Testes determinísticos: siderúrgica sem minério com aço caro importa e com aço barato reduz; com o mesmo choque de custo, `food` importa mais que `electronics`; saturação gera exportação; a mesma semente dá as mesmas decisões.
+- [ ] **Fase F1a — Observação (junto com C1/C2):** `src/sim/firmModel.ts` com `D̂(p)`, aprendizado de `a`, curva de custo em faixas e decisão importar × reduzir × exportar calculadas em paralelo, sem efeito no mundo. A reposição real segue a política simples do item 3.7. Testes determinísticos:
+  - siderúrgica sem minério importa com aço caro e reduz com aço barato;
+  - com o mesmo choque de custo, `food` importa mais que `electronics`;
+  - saturação gera exportação até o volume externo;
+  - o intervalo de preço nunca fica vazio (`c = 10`, `p_x = 16`);
+  - a mesma semente dá as mesmas decisões;
+  - ligar o modelo em observação não muda o mundo.
+- [ ] **Fase F1b — Ativação:** depois dos mundos pareados, preço e abastecimento passam a ser decididos pelo modelo, com uma decisão por empresa por dia. Os limiares do Plano C viram travas.
 - [ ] **Fase F2 — Sinais de investimento e serviços:** `unmetProfit` guiando o `runMarket()` (inclusive o peso de `mine` e `mall`), modelo de escritórios/serviços, `d.*` derivados dos sinais e preços médios alimentando o `priceIndex`.
 - [ ] **Fase F3 — Ajuste fino e transparência:** `b` por regressão linear recursiva (opcional), inspetor "Por que importou?", crônicas e um gate econômico de 40 dias.
 
 ---
 
+## Plano G — A Vida entre Duas Pessoas: Visitas, Convites e Encontros
+
+> **Status:** proposto em 2026-12-12 (v2, *A um metro de distância*). G0 é o Marco 0. G1 entra no Marco 1, junto com H4–H5.
+
+### 1. Objetivo
+Fazer de uma visita uma história que pode dar certo ou errado e que o espectador consegue acompanhar. Alguém escolhe um amigo e sai. O amigo está ou não está em casa. Os dois ficam ou não ficam juntos. O plano avança em três passos: primeiro só registrar e mostrar (G0), depois dar aos moradores meios de combinar (G1) e, por fim, deixá-los aprender com o que funcionou (G2).
+
+### 2. Estado Atual no Código
+- **Vínculos:** `Citizens.friends` (`Int32Array`, 3 por pessoa) é preenchido com `randomCitizen()` quando o domicílio é criado. O vínculo é assimétrico, sem familiaridade nem histórico. Desde a Fase 0, `friendGen` guarda a geração do amigo e `friendAt(k)` (`citizens.ts:346`) devolve `-1` quando o índice foi reutilizado. Antes da correção, 942 partidas da amostra apontavam para outra pessoa.
+- **Visita:** `perform()` sorteia um dos 3 vínculos e vai até a casa dele sem consultar se ele está lá. Na amostra (24 dias em três cidades):
+  - **66,5% das 9.195 visitas** terminaram sem nenhum tempo juntos no destino;
+  - em 687 dessas, os dois passaram a até 2 m um do outro durante a ida;
+  - em 912 das 3.079 visitas com sobreposição, ela só começou depois da chegada do visitante (665 vezes mais de meia hora depois).
+- **Ganho social:** `Act.Visit` rende `+0,15/h` de social mesmo com a casa vazia, na decisão e na projeção do inspetor.
+  - A correção (ganho só com o anfitrião presente na chegada ou no fim da visita) foi implementada e medida na Fase 0, mas **saiu dela**.
+  - Sem saber quando o amigo está em casa, a necessidade social de quem encontra a casa vazia cai, e essas pessoas visitam mais. Isso gera mais viagens longas de ônibus e carro: na semente 1234, em 40 dias, foram cerca de 42 mil caminhadas a menos e 19 mil viagens de ônibus a mais.
+  - Junto com a cobrança na chegada, a taxa de veículos presos subiu nas três sementes medidas (1234: de 2,08% para 3,03%; 7: de 0,27% para 5,02%; 42: de 4,20% para 6,66%). O gate de 40 dias falhou (limite 2,5%).
+  - A correção volta no G1, junto com visitas que usam a rotina do anfitrião.
+- **Eventos:** o `EventBus` guarda até 300 pendências (`events.ts`). Não serve como histórico.
+
+### 3. G0 — Registro de Visita (Marco 0, somente leitura)
+- **Ganchos:** atribuição de vínculo, escolha e partida (`perform`/`startTrip`), chegada (`arrive`), mudança de atividade e saída do mundo (`remove`). Os intervalos abrem e fecham pela entrada e saída dos envolvidos no destino. Nunca varrer toda a população a cada passo.
+- **Dados de cada visita aberta:**
+  - visitante e anfitrião, cada um com índice, geração e cópia do nome;
+  - destino;
+  - instantes de partida, chegada e fim;
+  - intervalos de presença conjunta;
+  - motivo do encerramento.
+- **Retenção:** histórico circular de **128 visitas encerradas**; medir antes de ampliar. Capturar desde a fundação, inclusive durante o aquecimento.
+- **Transporte de dados:** resumo pelo protocolo existente (`WorldDiff`/`inspect`) e detalhe sob demanda. Os arrays de movimento não mudam.
+- **Regra de ouro:** a interface pode guardar seleção e enquadramento. Não pode alterar a ordem de sorteio, a resolução, o LOD da simulação nem a escolha de transporte. Teste: com a mesma semente e o mesmo número de passos, observador ligado, desligado ou seguindo outro alvo produz estados e eventos idênticos.
+- **Fora do G0:** convites, novas animações de pedestres, mensagens de personagens, mudança de relógio, rede social completa, comércio temporário, preço dinâmico e gravação integral do mundo.
+
+### 4. A Primeira Demonstração (até 90 s de tela)
+
+| Plano | O que aparece | Condição para o corte |
+|---|---|---|
+| A partida | Uma pessoa sai de um prédio. Legenda: "Luana vai visitar Renato". | Vínculo válido (geração conferida), destino e partida confirmados. |
+| A outra ponta | O anfitrião em casa ou em outro compromisso, com o som do bairro. | Posição atual verificável. Se ele estiver em viagem virtual, mostrar o destino como estimativa. |
+| O intervalo | Tomada fixa com os dois trajetos. | Os dois cabem no quadro com a rua visível. Se não couberem, usar uma planta simples com as duas posições. |
+| A resposta | "Ficaram juntos 42 minutos" ou "A visita terminou com ele fora". | Intervalo medido. Nunca revelar um resultado ainda em curso. |
+| A saída | A bicicleta sai de quadro e a rua continua por alguns segundos. | Não é preciso emendar outra história. |
+
+O plano mais importante é o parado. Quando duas pessoas vão passar pela mesma curva, a câmera espera na esquina.
+
+### 5. G1 — Convites, Espera e Resolução (Marco 1, com H4–H5)
+1. **Escolher alguém:** os contatos continuam assimétricos. Cada vínculo ganha identidade estável (id monotônico de vida, ver Plano J), familiaridade e a última ocasião compartilhada. Vínculos novos só surgem de uma interação plausível com colegas, vizinhos ou frequentadores do mesmo lugar. **Nunca por proximidade na rua.**
+2. **Escolher como visitar:** a visita espontânea usa o que o morador sabe da rotina do outro. O convite pede uma resposta sobre uma janela livre: aceitar, sugerir outro horário ou recusar, e cada resposta ocupa uma decisão. Ninguém lê a localização futura do amigo.
+3. **Combinar onde:** casa, ponto habitual ou lugar público acessível aos dois, filtrados por horário de funcionamento (H1), dinheiro, volta e acesso. Entre opções de custo parecido, preferir a que reduz o maior sacrifício individual.
+4. **Imprevisto:** quem chega cedo espera até o próprio limite, faz algo por perto ou desiste. Uma alteração comunicada pode mudar o encontro uma vez. Um compromisso de trabalho ou o último horário viável de volta encerra a espera.
+5. **Resolver:** coincidência espacial, disponibilidade e interação são fatos distintos. Só uma interação confirmada altera o vínculo. O ganho social de uma visita conta só no intervalo em que os dois estiveram juntos, também na projeção do inspetor. O gate de 40 dias precisa ser medido de novo em várias sementes. Uma visita vazia pode virar lazer em outro lugar, registrada com o motivo certo.
+6. **Limites do piloto:** um convite em aberto por pessoa, um limite de espera e um reagendamento por ocasião. Morte, mudança, demolição e viagem interrompida invalidam as referências. Guardar um motivo simples ("o local fechou") ou encerrar sem diagnóstico.
+
+### 6. G2/G3 — Vestígios e Reconhecimento
+- **G2:** na próxima oportunidade, o morador usa a memória de um horário que funcionou, de uma viagem desgastante ou de um lugar recorrente. Uma tentativa frustrada não prova rejeição. Os hábitos perdem força com o tempo (junto com H6).
+- **G3 (opcional):** reconhecimento na rua só entre os pares da visita. Exige rota física, mesmo nível, visibilidade, duração e um lugar seguro para parar. A cena de Luana passando a um metro de Renato e seguindo em frente continua possível e deve ser preservada.
+
+### 7. Roadmap Incremental do Plano G
+- [x] **Fase 0 (branch `fase0/correcoes-simulacao`):** `friendGen`/`friendAt`. A visita não vai mais à casa de quem herdou o índice de um amigo.
+- [ ] **G0 — Registro de visita (Marco 0):** `src/sim/visitLog.ts` com ações abertas e histórico circular, resumo no protocolo e teste de mundo indiferente.
+- [ ] **G1 — Convites e espera (Marco 1):** id monotônico de vida, familiaridade, convite e resposta, espera e reagendamento. Ganho social só com o anfitrião presente (a correção retirada da Fase 0), medido contra o gate de fluxo em várias sementes. Testes do "o que não aconteceu".
+- [ ] **G2 — Vestígios:** memória curta de horários e lugares que funcionaram, com decaimento.
+- [ ] **G3 — Reconhecimento na rua (opcional):** só entre os pares envolvidos.
+
+---
+
+## Plano H — Horários e Rotinas
+
+> **Status:** proposto em 2026-12-12 (*Plano H — Horários e rotinas*, 2ª versão) e revisado contra o código na mesma data. Os horários e perfis abaixo são exemplos para calibrar. H1–H3 vêm logo depois do Marco 0, e o experimento do relógio decide a escala antes da H4.
+
+### 1. Objetivo
+Dar a cada morador uma rotina habitual, uma próxima decisão e, quando necessário, um compromisso marcado. Dar a cada estabelecimento um horário. O ritmo do bairro sai da combinação dos dois.
+
+### 2. Estado Atual no Código
+- **Relógio:** `DAY_SECONDS = 2400`, `HOUR_SECONDS = 100` e passo `MOTION_DT = 0,5` (`src/shared/constants.ts`). A 1,35 m/s, um pedestre anda 135 m por hora da cidade. A caminhada de 336 m de Renato consumiu mais de duas horas e meia de calendário.
+- **Não há horário de funcionamento.** As janelas ficam do lado do cidadão, em `decide()` (`citizens.ts:441-468`):
+
+  | Atividade | Janela atual |
+  |---|---|
+  | `Shop` | 8–21 h |
+  | `Eat` | 7–22 h, com pico às 11–14 h e 19–21,5 h |
+  | `Bar` | 19–1 h |
+  | `Park` | peso menor depois das 19 h |
+  | `Culture` | peso maior depois das 14 h |
+  | `Game` | 15–21 h |
+  | `Work` | de `shiftStart − 1` a `shiftStart + 3` |
+  | `Study` | 6,5–10 h |
+
+- **Um prédio atende várias categorias:** `places.ts:5-14` registra o mesmo prédio em mais de um `PlaceCat`. Um `com` de nível 2, por exemplo, aparece em `shop`, `eat` e `bar`. Horário por prédio não basta; precisa ser por prédio e categoria.
+- **Semana:** só existe o domingo (`day % 7 === 6`). Não há sábado nem fim de semana.
+- **Sono e turnos:**
+  - a noite é global (22–6 h) e igual para todos;
+  - não há turno noturno;
+  - `shiftStart` fica entre 6 e 10 h (`citizens.ts:213`);
+  - a duração do trabalho é sorteada a cada dia entre 7,5 e 9,5 h;
+  - chegar até `st + 3` não tem consequência.
+- **Traços:** `traits` (`Uint8Array`) já usa os 8 bits. A pontualidade precisa de um campo próprio.
+- **Render:** a iluminação noturna é global. Para "a padaria acende as luzes às 5h30", o snapshot precisa levar o estado aceso de cada prédio.
+- **Fila de decisões:** heap por `actUntil` que descarta entradas velhas, com orçamento de **450 decisões por passo** (`citizens.ts:371`). Partidas marcadas para o mesmo minuto podem estourar o orçamento e atrasar outras decisões.
+- **Hora inteira:** `hourly()` só roda quando `floor(t / 100)` muda, então ali a hora é sempre inteira. Por isso testes estritos como `hour > 19 && hour < 20` nunca disparavam. A Fase 0 corrigiu com `hourIdx % 24`.
+
+### 3. H1 — Horários por Categoria
+
+| Estabelecimento | Funcionamento sugerido | Variação ou regra |
+|---|---|---|
+| Padaria | 5h–19h | ±1h |
+| Comércio | 8h–18h | ±1h |
+| Escritório | 8h–17h | ±1h |
+| Restaurante | 11h–23h | ±1h |
+| Bar | 17h–2h | ±2h |
+| Escola | 7h–17h | Turnos de aula |
+| Indústria | 24h | Turnos de trabalho |
+| Hospital | 24h | Atendimento contínuo |
+| Shopping | 10h–22h | Horário próprio no fim de semana |
+
+- **Tabela única** em `src/shared/hours.ts`, indexada por (perfil ou tipo, `PlaceCat`). Uma única consulta, `isOpen(b, cat, t)`, trata o horário que atravessa a meia-noite (bar aberto à 1h30 e fechado às 2h) e a opção explícita de 24 h.
+- **Variação estável por estabelecimento:** vem de um hash da semente da cidade com `b.id`, sem consumir o gerador do mundo. Abertura e fechamento se deslocam juntos.
+- **As janelas atuais de `decide()` passam a derivar dessa tabela.** Com uma fonte só, o morador não escolhe uma loja que vai estar fechada quando ele chegar.
+- **Duas consultas:** na escolha, pela hora estimada de chegada, e de novo na chegada real. Chegar a um local fechado é um resultado registrado, não uma compra.
+- **Fim de semana:** exige definir o sábado (`day % 7 === 5`), que hoje não existe.
+- **Turnos:** o turno dos funcionários é independente do horário de atendimento.
+
+### 4. H2 — Rotinas e Turnos Individuais
+- **Campos novos:** hora habitual de acordar e de dormir, duração do turno e **pontualidade** (`Uint8Array` próprio). `shiftStart` continua marcando o início do turno.
+- **Sono por pessoa:** a noite global vira uma janela de sono individual. Isso é pré-requisito para turnos noturnos na indústria e no hospital 24 h.
+- **Turno contratual:** a duração passa a vir do contrato, em vez de ser sorteada todo dia. A renda contratual é preservada até avaliarmos os efeitos sobre as famílias.
+- Refeições, lazer e visitas continuam respondendo às necessidades do momento.
+
+### 5. H3 — Antecipação da Partida
+- **Fórmula:** saída = chegada desejada − viagem estimada − margem.
+  - A estimativa vem da última viagem semelhante (mesma origem, destino e modo). Na primeira vez, usa distância ÷ velocidade típica do modo. A rota detalhada só é calculada na partida.
+  - A margem vem da pontualidade.
+- **Agendamento:** numa atividade flexível, a próxima decisão fica no primeiro destes instantes: o fim natural da atividade ou a hora de sair para o próximo turno ou compromisso. Viagens em curso, inclusive as virtuais, mantêm o processamento de chegada.
+- **Orçamento:** distribuir as partidas que caem no mesmo passo e medir quanto estouram o limite de 450 decisões.
+- **Registro:** partida, chegada e período cumprido ficam separados. "Atrasado" = chegada mais de 15 min após o início. Primeiro só medir; consequências como produtividade e demissão vêm depois.
+- **Saída perdida:** se a hora de sair já passou, reavaliar se ainda resta tempo útil no destino. No lazer, permitir desistir.
+
+### 6. Experimento do Relógio (depois da H3)
+**Meta de design:** uma caminhada livre de 340 m a 1,30 m/s deve levar no máximo **30 min de calendário**. Assim, ida e volta a pé ocupam até uma hora de uma janela de lazer de três horas.
+
+Fórmula: `minutos = (distância ÷ velocidade) × 1.440 ÷ DAY_SECONDS`.
+
+| Segundos por dia | Caminhada de 340 m | Cumpre a meta? |
+|---:|---:|---|
+| 2.400 (atual) | 2h36min55s | Não |
+| 4.800 | 1h18min | Não |
+| 9.600 | 39min | Não |
+| 12.000 | 31min | Não |
+| **14.400** | **26min09s** | Sim |
+
+O mínimo teórico é 12.554 s. Testar 14.400, que é 6 vezes o dia atual.
+
+**Pré-requisito: classificar os tempos (correção da revisão).** Mudar só `DAY_SECONDS` não reescala tudo. Antes do experimento, cada tempo em segundos precisa ser classificado como **físico** (continua em segundos) ou **de calendário** (escala com o dia):
+- **Claramente físicos:** passo, cinemática, sinais, permanência do trem nas estações e espera do pedestre no cruzamento.
+- **Já escalam:** `buildSecs` (obras) e tudo o que usa `HOUR_SECONDS`.
+- **Literais a classificar um a um:**
+  - `timeoutAt` de incidentes (`incidents.ts:432`, 190 s; `:587` e `:658`, 220 s);
+  - prazos de reenvio (`:1054`, 300 s; `:1139`, 480 s);
+  - viagem virtual depois de incidente (`:518`, 600 s; `:1064` e `:1149`, 3.600 s);
+  - reverificação de evacuação em `citizens.ts:380` (60 s).
+- **Regra diária que depende da escala:** a frota de ônibus é ajustada por passageiros por ônibus por dia (`transit.ts:769`, limiares 90 e 20). Com o dia 6 vezes maior, cada ônibus faz 6 vezes mais viagens, então o limiar precisa ser por viagem.
+
+Introduzir um fator único de calendário para os tempos dessa lista. Um teste deve falhar se aparecer um literal novo sem classificação.
+
+**Verificações.** Rodar vale 1234, litoral 42 e serra 1234 na mesma máquina e com os mesmos parâmetros, mudando só a escala. Descartar os 2 primeiros dias e medir os 12 seguintes.
+
+| Verificação | Critério |
+|---|---|
+| Caminhadas curtas | Em pelo menos 100 caminhadas físicas de 300–350 m, 90% ou mais levam até 30 min da partida à chegada, esperas incluídas. |
+| Trabalho e escola | A proporção de chegadas até 15 min após o início não cai mais de 2 pontos percentuais em relação à H3 na escala atual. Ausências e desistências contam como falha. |
+| **Rua viva (nova)** | Com o dia 6 vezes maior e viagens da mesma duração física, a fração da população em trânsito num dado momento cai perto de 6 vezes: ruas mais vazias, ônibus mais leves, menos encontros. Medir, por hora, pedestres e veículos simultâneos, ocupação média dos ônibus e recusas de embarque. Se a queda for grande, a nova escala precisa de compensação (densidade, frequência ou atividades mais longas) antes de ser adotada. |
+| Ritmo de observação (medida, não veto) | Registrar a mediana do tempo real por dia simulado (28.800 passos por dia contra 4.800 hoje), com o mesmo passo físico. Como o custo computacional não é o fator decisivo agora, o resultado define a velocidade padrão de reprodução e as otimizações necessárias, não a escala. |
+
+**Decisão antes da H4:**
+- **Adotar 14.400** se a meta e as três primeiras verificações passarem nos três cenários. Se faltarem amostras, prolongar os dois testes pelo mesmo número de dias.
+- **Se falhar,** manter 2.400 provisoriamente e registrar o motivo:
+  - se a caminhada livre passar mas a real não, examinar travessias e filas;
+  - se a rua ficar vazia, avaliar uma compensação.
+
+Acelerar a reprodução encurta a espera de quem assiste, mas não muda quantos minutos de calendário uma caminhada consome.
+
+### 7. H4–H6
+- **H4 — Compromissos e eventos públicos:**
+  - **Compromisso:** um extraordinário por pessoa, `Appointment { type, destination, startTime, endTime, partnerId?, partnerGeneration? }`, com instantes absolutos em `world.t` e o parceiro identificado por índice e geração.
+  - **Agendamento:** festas e jogos são agendados por ocorrência, fase e instante absoluto. Marcos vencidos são processados uma vez, em ordem estável, mesmo atravessando a meia-noite, a aceleração ou o aquecimento.
+  - **Chegada do público:** o festival deixa de despachar o público à meia-noite. Cada interessado calcula a própria partida, e o público chega aos poucos.
+  - **Etapas do festival:** véspera (confirmar lugar, acesso e horário; sem praça, adiar), abertura, um único marco noturno (fogos), dispersão (volta, dinheiro, lotação, chuva) e retorno no ano seguinte ao mesmo bairro.
+- **H5 — Encontros e espera (com G1):** o intervalo comum vai do maior início ao menor fim das disponibilidades, descontadas ida e volta. Se couber a duração mínima e os dois aceitarem, registrar o mesmo lugar e intervalo para ambos. O encontro só é confirmado com os dois presentes.
+- **H6 — Hábitos aprendidos:** atrasos recorrentes levam o morador a ajustar a saída ou o modo (junto com G2).
+
+### 8. Cenas para Observar
+Estas cenas dependem do que realmente acontecer em cada rua:
+
+| Horário | Cena possível |
+|---|---|
+| 5h30 | As padarias acendem e os primeiros trabalhadores saem. |
+| 7h | As escolas recebem alunos. |
+| 12h | Os restaurantes enchem. |
+| 17h | A saída dos escritórios pressiona os ônibus. |
+| 19h | As praças começam a encher. |
+| 23h | Os bairros residenciais escurecem e os bares continuam abertos. |
+| 3h | Hospitais, indústrias e turnos noturnos mantêm parte da cidade acordada. |
+
+### 9. Roadmap Incremental do Plano H
+- [x] **Fase 0 (branch `fase0/correcoes-simulacao`):** horários de fogos e jogo disparam (`hourIdx % 24`), o anúncio do jogo não consome o gerador do mundo e festival sem praça não é anunciado.
+- [ ] **H1 — Horários por categoria:** `src/shared/hours.ts`, `isOpen()`, janelas de `decide()` derivadas da tabela e sábado. Testes: bar aberto à 1h30 e fechado às 2h; hospital sempre aberto; chegada a local fechado registrada.
+- [ ] **H2 — Rotinas e turnos:** campos de sono, turno e pontualidade; sono por pessoa; turnos noturnos.
+- [ ] **H3 — Partida antecipada:** estimativa de viagem, agendamento no heap e métricas de pontualidade.
+- [ ] **Experimento do relógio:** classificação dos tempos, fator de calendário, quatro verificações e decisão registrada.
+- [ ] **H4 — Compromissos e eventos agendados.**
+- [ ] **H5 — Encontros e espera.**
+- [ ] **H6 — Hábitos aprendidos.**
+
+---
+
+## Plano I — A Esquina que Virou Feira
+
+> **Status:** proposto em 2026-12-12 (v2). É o Marco 3. Depende de C1 (estoque real), de H1 (horários), do meio-fio com uso por horário (A1b, Decisão 2 refinada) e do registro de presença do Plano G.
+
+### 1. Objetivo
+Deixar o bairro inventar um lugar antes de a prefeitura ou o mercado construírem um prédio. Exemplos: uma parada com marquise onde as pessoas chegam cedo para a troca de turno; uma banca que aparece antes do amanhecer; a fila que se aperta sob a cobertura quando chove. Isso é uma hipótese para a simulação, e as regras devem permitir que nada disso aconteça.
+
+### 2. Escada de Evidências
+
+| Evidência mínima | O que se torna possível | Como pode desaparecer |
+|---|---|---|
+| Permanência voluntária repetida num local acessível, na mesma faixa de horário, em dias distintos. | Reconhecer um **ponto habitual**, separando pessoas únicas, retornos, espera obrigatória e passagem. | Sem recorrência, a estimativa perde peso. |
+| Público provável, demanda compatível, espaço legal e fornecedor com produto. | Um comerciante testa uma **banca** por algumas horas, comprometendo estoque e tempo de trabalho. | Chuva, custo ou falta de vendas inviabilizam a próxima montagem. |
+| Margem realizada em várias ocasiões, clientes que voltam e rota de abastecimento viável. | Manter a banca, mudar de ponto ou disputar um imóvel livre. | Aluguel, mudança de linha e concorrência tornam a decisão reversível. |
+| Ocupação recorrente disputando a calçada, alternativa financiável e benefício para o bairro. | A prefeitura avalia cobertura, travessia, banco ou área de feira. | O projeto pode perder para outra prioridade do orçamento. |
+
+### 3. Recorte Inicial
+- **Escopo:** uma parada ou praça existente, um vendedor ligado a uma mercearia em operação e **um** alimento.
+- **Estoque:** a banca recebe parte do estoque da loja, que sai da prateleira. No fechamento, devolve as sobras uma vez, registra perdas e desconta o tempo fora da loja. Sem pessoal ou espaço, a banca não abre. Nenhuma produção ou renda é criada só porque a câmera achou o lugar bonito.
+- **Imagem:**
+  - toldo enrolado, duas caixas, fila curta e passagem livre;
+  - a montagem leva tempo;
+  - a cor do toldo acompanha o negócio se ele mudar de lado;
+  - o som de conversa depende de o público ficar;
+  - uma manhã sem vendas termina com a última caixa voltando para a loja.
+
+### 4. Longo Prazo
+Uma banca bem-sucedida pode virar loja e encarecer a região. O freguês que a sustentou talvez passe a morar longe. Para acompanhar isso:
+- seguir uma amostra fixa de antigos frequentadores, inclusive os que saíram, e um retrato da clientela atual;
+- separar o aumento de aluguel observado, o motivo registrado de mudança e a hipótese sobre a influência da feira.
+
+### 5. Roadmap Incremental do Plano I
+- [ ] **I1 — Ponto habitual (somente leitura):** detectar permanência voluntária recorrente por local e faixa de horário, a partir do registro de presença (G0).
+- [ ] **I2 — Banca ligada à mercearia:** estoque emprestado e devolvido, montagem e retirada, vaga de calçada por horário (A1b) e vendas pelo fluxo de atendimento (Fase 0 e Plano C, item 6a).
+- [ ] **I3 — Freguesia e mudança:** clientes que voltam, mudança de ponto, disputa de imóvel livre e amostra fixa de frequentadores. O contador `Building.visitors` hoje soma trabalhadores e clientes (`citizens.ts:507`) e precisa ser separado.
+- [ ] **I4 — Resposta da prefeitura:** cobertura, travessia, banco ou área de feira como proposta da `CityHall`.
+
+---
+
+## Plano J — Direção, Memória e Retorno ao Mesmo Lugar
+
+> **Status:** proposto em 2026-12-12 (v2 e *Aqui era o armazém*). J0 entrou na Fase 0. J1 faz parte do Marco 0.
+
+### 1. Objetivo
+Dar ao diretor duas decisões que hoje não existem: **começar** uma história ainda em aberto e **voltar** a ela quando algo mudar. Dar à cidade memória de endereços, para que o espectador reconheça a mesma esquina anos depois ("aqui era o armazém").
+
+### 2. Estado Atual no Código
+- **Diretor:** `src/director/director.ts` pondera novidade, raridade, repetição e a continuidade entre obra e inauguração. Usa a data corrente ao iniciar um plano.
+- **Tipos sem plano de câmera:** `makeShot()` lia `BASE[ev.type]` diretamente e quebrava para 6 tipos emitidos sem entrada (`road_maintenance`, `fire_out`, `loan`, `overtourism`, `param`, `water`), por exemplo ao clicar na notícia. A Fase 0 acrescentou um plano geral de reserva (`FALLBACK`, `director.ts:46`). O auto-diretor continua ignorando tipos sem entrada.
+- **Rastros que já existem:**
+  - `World.startRebuild()` pode gravar `b.replaces = old.id`;
+  - a falência registra a perda de emprego na biografia;
+  - `Citizens.add()` reutiliza índices e incrementa `gen`;
+  - a Crônica agrupa por tipo e número da entidade.
+- **Ritmo:** a 400× efetivos, um dia passa em 6 s de tela, e um encontro de meia hora dura 0,075 s.
+
+### 3. Três Modos de Olhar
+
+| Modo | Como funciona | Limite |
+|---|---|---|
+| **Janela** | Enquadramento fixo de esquina, estação, portão de escola ou praça. O tempo passa e a composição se repete. | Sem interrupções automáticas. Som ambiente e legendas opcionais. |
+| **Acompanhar** | Uma pessoa, um lugar ou um veículo, com a opção "voltar quando algo mudar". | Se o alvo sumir, mostrar o último fato comprovado. Nunca seguir o próximo ocupante do mesmo índice. |
+| **Crônica** | Alterna o cotidiano, as grandes obras e o retorno a uma história anterior quando há uma consequência nova. | Uma história em aberto no primeiro teste. O usuário pode abandoná-la. |
+
+- **Começar:** escolher intenções abertas com pessoas identificáveis, algo visível e uma resposta provável dentro do tempo disponível.
+- **Voltar:** só com uma alteração verificável ou com o fim da janela. A prioridade de retorno vale uma vez. No modo automático, no máximo uma revisita por minuto de tela, com outro lugar entre elas.
+- **A câmera pode perder a cena:**
+  - se o desfecho já aconteceu, usar o registro datado e posições verificadas;
+  - em velocidade alta, usar uma planta breve ou um antes e depois;
+  - deixar claro o que é registro e o que é ao vivo.
+
+  Velocidade manual, câmera livre, movimento reduzido e leitura por texto continuam nas mãos do usuário.
+- **Evitar:**
+  - que toda visita vire notícia;
+  - pontuar bairros por drama;
+  - mover pessoas para obter um plano bonito;
+  - pôr a legenda antes da descoberta quando a ação é visível.
+
+### 4. Memória de Endereço ("Aqui era o armazém")
+- **Identidades separadas:** pessoa, empresa, imóvel, lote e trecho de rua.
+  - A pessoa recebe um id monotônico de vida ao nascer ou imigrar. Quem ocupa o mesmo índice não herda a biografia.
+  - A sucessão de imóvel só vale quando é explícita (`b.replaces`). Sobreposição espacial sozinha permite apenas dizer "a antiga fachada ficava aqui".
+- **Capturar antes de apagar:** o resumo do prédio antes da remoção e o vínculo de emprego antes de `leaveJob`, com o motivo quando conhecido (falência, demolição, despejo).
+- **Arquivo pequeno:**
+  - um resumo por linhagem ativa (origem, último estado, até 4 transições);
+  - os 128 encerramentos mais recentes;
+  - a linhagem fundadora.
+
+  O registro fica no Worker desde a fundação, inclusive durante o aquecimento. A fundação pode criar um comércio "Armazém da vila", com o nome efetivo.
+- **Legendas em três formatos:**
+  - **fato:** um registro ("a loja fechou");
+  - **transição:** dois registros ligados ("Ana voltou a trabalhar");
+  - **explicação:** exige o motivo gravado na decisão.
+
+  Nunca deduzir um motivo lendo o texto da biografia.
+- **Reenquadrar:** ao marcar uma esquina, guardar posição, direção e distância da câmera, além da testada e do contorno do imóvel. Na volta, repetir a imagem ou subir para uma planta se o prédio novo bloquear a vista. O mesmo vale para o som: um ambiente gravado e datado, por poucos segundos.
+- **O que mudou:** acompanhar três grupos: quem frequentava antes, quem frequenta agora e quem saiu da amostra. Um lugar pode ganhar clientes e ficar inacessível aos antigos.
+
+### 5. Manhãs Comuns
+São direções de cena, sem obrigação de ocorrer:
+- **Vale:** a primeira bicicleta, uma porta de comércio que abre, as conversas que chegam com o ônibus. A mesma vista no dia de feira.
+- **Serra:** câmera na rua de baixo. Alguém entra numa escadaria e reaparece lá em cima. Na chuva, outra pessoa escolhe a volta longa se o custo da rota mudou.
+- **Litoral:** o mesmo ponto de ônibus depois da alta temporada. A pergunta passa a ser se a frequência da linha ainda atende quem mora ali.
+
+### 6. Roadmap Incremental do Plano J
+- [x] **J0 — Plano de reserva (Fase 0, branch `fase0/correcoes-simulacao`):** `makeShot()` com tomada geral segura para tipos sem entrada em `BASE`.
+- [ ] **J1 — Acompanhar uma visita (Marco 0):** começar pela partida e voltar ao resultado medido pelo G0.
+- [ ] **J2 — Memória de endereço:** identidades separadas, captura antes da remoção, arquivo de linhagens, legendas em três formatos e reenquadramento.
+- [ ] **J3 — Janela e manhãs comuns:** modo janela com o som do lugar, além de luzes, estoque e presença reais.
+
+---
+
 ## Sinergia entre os Planos A, B, C, D, E e F
+
+> **Desde 2026-12-12**, a ordem de execução é a dos marcos ([Direção e ordem de execução](#direção-e-ordem-de-execução-2026-12-12)). A ordem abaixo continua valendo como dependência técnica entre as fases.
 
 Os seis planos formam um ecossistema urbano coeso no *Cidade Viva*:
 - **Plano B + Plano A:** com lotes nivelados à altura da calçada (`padY ≈ streetY + 0,15 m`) e margem plana contínua de `1–2 m`, entradas de garagem, pátios de estacionamento e rampas de subsolo conectam no **mesmo nível da rua**, viabilizando estacionamento visual realista (Plano A1–A2) e futuras manobras suaves de carros e motos cruzando a calçada (Plano A4) sem degraus artificiais.
@@ -485,6 +923,11 @@ Os seis planos formam um ecossistema urbano coeso no *Cidade Viva*:
 - **Plano D + Planos C e E:** vias mal conservadas (`REdge.wear`) aceleram `carWear`/`fleetWear`, encarecem o frete industrial (Plano C), aumentam gastos em oficinas e encurtam a vida útil da frota — elevando a demanda por renovação e desvalorizando o preço de revenda no mercado de usados (Plano E), enquanto dão retorno econômico direto ao recapeamento da Prefeitura.
 - **Plano E + Planos A e C:** veículos mantêm a mesma identidade física ao passar da fábrica/importação → pátio da concessionária → 1º dono → revenda de seminovos → 2º dono → sucata, fechando de ponta a ponta a conservação física e econômica dos automóveis e motos da cidade.
 - **Plano F + Planos C, D e E:** o Plano C dá os bens, estoques, frete e gateways; o Plano F decide o que fazer com eles (produzir, importar, reduzir, exportar, repor, expandir). O desgaste das vias (D) encarece o frete local e muda essas decisões; as concessionárias (E) repõem estoque pela mesma regra.
+- **Planos G–J + A–F:**
+  - G e H dão as intenções e os horários.
+  - I usa estoque (C), calçada por horário (A) e presença (G).
+  - J mostra e lembra.
+  - Dependências: G0 → J1; G0 → G1, junto com H4–H5; H1 → I2; C1 + A1b → I2; J2 depende da identidade monotônica de vida (G1).
 - **Ordem de dependência sugerida:**
   1. **Em paralelo, sem dependências:** D1 (só fatores sobre campos existentes, menor risco) e B1 (`baseHeights` + `PadRegistry`).
   2. **Veículos:** A1a (entidade de veículo) → E1 (preço único, revenda, venda entre moradores) e A1b (vagas, meio-fio, cívicos, vários veículos) → A2 → A3.
@@ -512,6 +955,28 @@ Achados que mudam premissas dos planos e a solução adotada para cada um (detal
 
 ---
 
+## Revisão contra o código (2026-12-12) — Fase 0
+
+Achados das propostas de 2026-12-12, confirmados no código e nos dados. Os que mudam o comportamento atual foram corrigidos na Fase 0 (branch `fase0/correcoes-simulacao`, testes em `tests/fase0.test.ts`).
+
+| # | Achado | Correção | Onde |
+|---|---|---|---|
+| 1 | `Economy.spend()` conferia o saldo contra o preço base e depois cobrava o preço × `priceIndex`, o que podia deixar o saldo negativo. | Confere contra o preço final e informa se a família pagou. | Fase 0 · `economy.ts:80` |
+| 2 | `perform()` cobrava na **escolha** do destino, pelo tipo do prédio. Na amostra, 2.437 débitos foram de pessoas indo ao próprio emprego num comércio. Viagem desviada ou interrompida também pagava. | Cobrança na chegada (`arrive()`), só se o destino for o mesmo e o motivo for compra (`purchaseOf()`). Quem já está no prédio paga na hora. | Fase 0 · `citizens.ts:18`, `perform`/`arrive` |
+| 3 | `friends` não guardava a geração: 942 partidas apontavam para outra pessoa que ocupou o mesmo índice. | `friendGen` + `friendAt()`; vínculo reciclado vale `-1`. | Fase 0 · `citizens.ts:346` |
+| 4 | A visita rende social com a casa vazia (66,5% das visitas sem tempo juntos). | Implementada e medida, mas retirada da Fase 0: sozinha, aumenta visitas e viagens longas; com a cobrança na chegada, piora o gate de fluxo nas três sementes medidas. Volta no G1, com visitas que usam a rotina do anfitrião. | G1 (Plano G, item 2) |
+| 5 | `hourly()` só roda em hora inteira, então `hour > 19 && hour < 20` (fogos) e `hour > 15 && hour < 16` (jogo) nunca disparavam. | `hourIdx % 24 === 19` e `=== 15`. O anúncio do jogo usa um hash do dia, sem consumir o gerador do mundo. | Fase 0 · `happenings.ts:30` |
+| 6 | O festival percorria o cadastro de 7 em 7 a partir do índice 0: Renato (índice 112 = 16 × 7) foi às duas festas por isso. E era anunciado mesmo sem praça (2 de 7 anúncios). | O sorteio começa num ponto que depende do dia e volta ao início do cadastro. Sem praça, não há anúncio nem `festivalDays`. O despacho à meia-noite fica para a H4. | Fase 0 · `happenings.ts:81` |
+| 7 | `makeShot()` quebrava para 6 tipos emitidos sem entrada em `BASE`. | Plano geral de reserva. | Fase 0 · `director.ts:46` |
+| 8 | A fórmula de preço do Plano F tinha intervalo vazio (`c = 10`, `p_x = 16` → piso 16 e teto 14) e exportação sem limite de volume. | Preço doméstico sem piso externo, exportação com volume máximo e alocação por canal. F1 começa em observação. | Plano F, itens 3.3 e 3.7 |
+| 9 | O despacho de carga ignora o resultado de `spawn`. `immobilizeVehicle()` sobrescreve `pKind`/`pId`/`pAux`. `entryNode()` consome o gerador e pode devolver `-1`. O terminal vale desde o início da obra. | Registro de pedido independente do veículo, gateway determinístico e regra única de terminal operacional. | Plano C, item 6a (C1/C2) |
+| 10 | `Traffic.spawn()` usa a variante para calcular o comprimento físico (`vehiclePhysicalLen`). | A cor só entra na variante na serialização. | Plano A, Fase A1a |
+| 11 | Não há horário de funcionamento. Noite e sono são globais, só existe o domingo, `traits` está cheio, a luz é global e há tempos literais em segundos. | Plano H (H1–H3) e classificação dos tempos antes do experimento do relógio. | Plano H |
+| 12 | `Building.visitors` soma trabalhadores e clientes (`citizens.ts:507`). | Não alterado na Fase 0. Separar quando a freguesia for medida. | C1, I3 |
+| 13 | O gate "saúde de fluxo em 40 dias" mede veículos presos numa única semente, e esse indicador é muito instável: no `master`, vai de 0,27% (semente 7) a 4,20% (semente 42), acima do limite de 2,5%. Os casos se concentram em poucos cruzamentos sem controle, com centenas de remoções cada. | Não alterado. Antes de mudanças que aumentem o tráfego (G1, Planos A e C), medir em várias sementes e investigar os cruzamentos que concentram os veículos presos. | Seguimento |
+
+---
+
 ## Decisões (registradas em 2026-12-10)
 
 As 13 perguntas que estavam em aberto foram respondidas; a tabela registra a resposta e onde ela mudou o plano.
@@ -531,3 +996,19 @@ As 13 perguntas que estavam em aberto foram respondidas; a tabela registra a res
 | 11 | Penalidade de velocidade: `-20%` ou mais forte? | Manter `-20%`, considerando velocidade e peso. | `1 − 0,20 · s · k`, com `k` por peso do veículo e velocidade da via; teto só no pior caso (caminhão na via expressa) (Plano D, item 3; Fase D1). |
 | 12 | Concessionária: perfil comercial ou `KindDef` próprio? | Perfil comercial. | `dealer`/`usedDealer` como perfis de `com`, lote grande e arquétipo `com.dealer` (Plano E, item 2.A; Fase E2). |
 | 13 | Venda direta entre moradores? | Sim. | `UsedVehiclePool` desde a Era 0, com o veículo parado na vaga do vendedor; revendas assumem a maior parte do volume a partir da Era 1 (Plano E, item 2.A2; Fase E1). |
+
+### Refinamentos (2026-12-12)
+
+A v2 reabriu as 13 decisões. Nenhuma foi revertida. A tabela registra as que mudam de escopo ou de forma de validação. As demais (6, 10, 12 e 13) continuam como estão, e cada fase só entra quando um marco precisar dela.
+
+| # | Refinamento | Efeito no plano |
+|---|---|---|
+| 1 | Vários veículos continuam possíveis. O primeiro passo é migrar o carro atual da família para uma unidade rastreável. | A1a antes de A1b (já era a ordem). |
+| 2 | Meio-fio com uso por horário: carga de manhã, feira à noite. | O `ParkingIndex` guarda a janela de uso de cada vaga (A1b). O Plano I usa essa janela. |
+| 3 | A Fase A1b não precisa cobrir os 46 tipos legados de uma vez. Basta validar um pátio cívico em operação e expandir por função. | Os pátios dos 46 tipos saem da A1b e passam a ser incrementais. |
+| 4 | A margem universal dá lugar ao acesso local (testada, extremidades, entrada). A fórmula proporcional e o valor fixo de `1,5 m` ficam como referências de comparação. | B1 mede passagem útil e desnível na entrada. |
+| 5 | A fundação gradual continua. Quando faltar acesso útil, o lote recebe um projeto alternativo ou é recusado com motivo. | Termo de acesso no `siting.ts` (B3). Nenhuma porta funcional atravessando um paredão. |
+| 7 | A curva linear fica em avaliação: F1 começa em modo de observação, ao lado de uma política simples de reposição, e a oferta externa tem volume limitado. | Plano F, itens 3.3 e 3.7; fases F1a e F1b. |
+| 8 | O perfil define nome, fachada, estoque e destino. A empresa fica separada do imóvel. | Uma loja pode mudar de ponto sem perder a história (Plano J, memória de endereço). |
+| 9 | Rodovia desde a Era 0, com prazo, custo e volume por janela. Ferrovia só com terminal **operacional**. | Plano C, item 6a. |
+| 11 | `-20%` passa a ser o teto candidato. Comparar `0%`, `10%` e `20%` em cenários pareados antes de fixar. | A D1 roda os três tetos e mede acesso, filas e desvios. |

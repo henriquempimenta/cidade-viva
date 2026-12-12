@@ -14,6 +14,15 @@ export const ACT_LABEL = ['em casa', 'dormindo', 'trabalhando', 'estudando', 'fa
 const NEEDS = ['hunger', 'sleep', 'hygiene', 'social', 'fun', 'health', 'safety', 'money'] as const;
 export const TRAITS = ['sociável', 'caseiro', 'ambicioso', 'esportista', 'religioso', 'boêmio', 'cultural', 'praiano'];
 const T_SOCIAL = 1, T_HOME = 2, T_AMB = 4, T_SPORT = 8, T_REL = 16, T_BOHO = 32, T_CULT = 64, T_BEACH = 128;
+/** base-price spend of a resident activity at a shop/restaurant; 0 = the activity buys nothing (work, study, home…) */
+export function purchaseOf(a: Act): number {
+  switch (a) {
+    case Act.Eat: return 18;
+    case Act.Shop: return 25;
+    case Act.Bar: case Act.Culture: case Act.Beach: return 12;
+    default: return 0;
+  }
+}
 export const EDU_LABEL = ['sem escolaridade', 'ensino fundamental', 'ensino médio', 'ensino superior'];
 const COURSES = ['engenharia', 'medicina', 'direito', 'arquitetura', 'computação', 'administração', 'enfermagem', 'pedagogia', 'economia', 'biologia', 'artes', 'jornalismo'];
 export const MODE_LABEL = ['a pé', 'bicicleta', 'carro', 'ônibus', 'trem/metrô', '—'];
@@ -78,6 +87,9 @@ export class Citizens {
   tripMode = new Uint8Array(0);
   tripDist = new Float32Array(0);
   tripDirt = new Float32Array(0);
+  /** purchase owed on arrival: destination building id (-1 = none) and base-price amount */
+  payDest = new Int32Array(0);
+  payAmt = new Float32Array(0);
   vFromX = new Float32Array(0);
   vFromZ = new Float32Array(0);
   vStartT = new Float32Array(0);
@@ -140,6 +152,8 @@ export class Citizens {
     { const b = new Uint8Array(n * 1); b.set(this.tripMode);  this.tripMode = b; }
     { const b = new Float32Array(n * 1); b.set(this.tripDist);  this.tripDist = b; }
     { const b = new Float32Array(n * 1); b.set(this.tripDirt);  this.tripDirt = b; }
+    { const b = new Int32Array(n * 1); b.set(this.payDest); b.fill(-1, old * 1); this.payDest = b; }
+    { const b = new Float32Array(n * 1); b.set(this.payAmt);  this.payAmt = b; }
     { const b = new Float32Array(n * 1); b.set(this.vFromX);  this.vFromX = b; }
     { const b = new Float32Array(n * 1); b.set(this.vFromZ);  this.vFromZ = b; }
     { const b = new Float32Array(n * 1); b.set(this.vStartT);  this.vStartT = b; }
@@ -195,6 +209,8 @@ export class Citizens {
     this.happiness[i] = 0.7;
     this.shiftStart[i] = r.range(6, 10);
     this.workedDay[i] = -1;
+    this.payDest[i] = -1;
+    this.payAmt[i] = 0;
     this.tourist[i] = opts.tourist ? 1 : 0;
     this.bio[i] = [];
     this.agenda[i] = [];
@@ -476,17 +492,21 @@ export class Citizens {
     if (!dest) { dest = home; a = this.tourist[i] ? Act.Hotel : Act.Home; }
     this.pushAgenda(i, hour, a);
     dest.visitors++;
-    if (dest.def.cat === 'com' || dest.kind === 'restaurant') w.economy.spend(i, dest, a === Act.Eat ? 18 : a === Act.Shop ? 25 : 12);
+    // purchases are settled where they happen: on arrival (or now, if already there), never for work or study
+    const pay = dest.def.cat === 'com' || dest.kind === 'restaurant' ? purchaseOf(a) : 0;
     if (dest.id === this.loc[i]) {
+      if (pay > 0) w.economy.spend(i, dest, pay);
       this.act[i] = a;
       this.schedule(i, w.t + dur);
       return;
     }
     this.startTrip(i, here, dest, a, dur);
+    if (pay > 0) { this.payDest[i] = dest.id; this.payAmt[i] = pay; }
   }
 
   /** mode choice + spawn a physical agent or a virtual trip */
   startTrip(i: number, from: Building, to: Building, a: Act, dur: number) {
+    this.payDest[i] = -1;
     const w = this.w;
     const r = this.rng;
     const h = this.households.get(this.hh[i])!;
@@ -665,6 +685,11 @@ export class Citizens {
       return;
     }
     this.loc[i] = b ? dest : h?.home ?? -1;
+    if (this.payDest[i] >= 0) {
+      // pay only if the trip still ends at the shop it was bought for (not demolished, not rerouted home)
+      if (b && this.payDest[i] === dest) w.economy.spend(i, b, this.payAmt[i]);
+      this.payDest[i] = -1;
+    }
     // park household car at the destination where the driver arrived & accumulate real mileage/wear
     if (h && h.car && h.carUser === i) {
       const km = this.tripDist[i];

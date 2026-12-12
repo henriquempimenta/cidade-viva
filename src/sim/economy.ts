@@ -75,14 +75,16 @@ export class Economy {
     this.movers.push({ h, reason, since: this.w.day });
   }
 
-  /** a shop/restaurant visit: money flows from household to business */
-  spend(i: number, b: Building, amount: number) {
+  /** a shop/restaurant visit: money flows from household to business. `amount` is in base prices;
+   *  the household must afford the inflated price it actually pays. Returns whether it paid. */
+  spend(i: number, b: Building, amount: number): boolean {
     const h = this.w.citizens.households.get(this.w.citizens.hh[i]);
-    if (!h || h.money < amount) return;
     const a = amount * this.priceIndex;
+    if (!h || h.money < a) return false;
     h.money -= a;
     b.revenue += a;
     b.customers++;
+    return true;
   }
 
   // ---------------------------------------------------------------- hourly

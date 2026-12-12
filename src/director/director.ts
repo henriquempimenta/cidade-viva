@@ -41,6 +41,10 @@ const BASE: Record<string, { shot: ShotType; w: number }> = {
   outbreak: { shot: 'orbit', w: 0.8 }, accident: { shot: 'orbit', w: 1.35 }, breakdown: { shot: 'orbit', w: 0.75 }, road_cleared: { shot: 'orbit', w: 0.35 }, police_station: { shot: 'orbit', w: 1.1 },
 };
 
+/** shot for event types without an entry in BASE (e.g. road_maintenance, loan): the auto-director skips
+ *  them, but a chronicle click can still feature one and must get a safe wide shot instead of a crash */
+const FALLBACK: { shot: ShotType; w: number } = { shot: 'establishing', w: 0.5 };
+
 const DUR: Record<ShotType, [number, number]> = {
   orbit: [7, 15], establishing: [7, 12], crane: [10, 18], travelling: [8, 14], flyover: [12, 20], chase: [10, 18], shoulder: [10, 18], timelapse: [12, 18], reveal: [9, 12],
 };
@@ -184,7 +188,7 @@ export class Director {
   }
 
   private makeShot(ev: SimEvent): Shot {
-    const base = BASE[ev.type];
+    const base = BASE[ev.type] ?? FALLBACK;
     let type = base.shot;
     const focus = new THREE.Vector3(ev.x, this.w.groundClear(ev.x, ev.z) - 10, ev.z);
     if (type === 'chase' && !ev.entity) type = 'orbit';

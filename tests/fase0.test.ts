@@ -208,3 +208,21 @@ describe('visita a um amigo', () => {
     expect(C.tripDest[i]).not.toBe(fHome);
   });
 });
+
+describe('diretor', () => {
+  it('um evento sem plano de câmera (ex.: road_maintenance) ganha um plano geral, sem erro', () => {
+    const dw: DirectorWorld = {
+      groundClear: () => 20, mapSize: 2400,
+      center: () => new THREE.Vector3(1200, 20, 1200), cityRadius: () => 500,
+      buildingTop: () => 40, buildingProgress: () => 0.5, buildingPos: () => new THREE.Vector3(1200, 20, 1200),
+      edgePts: () => null, edgeProgress: () => 0.5,
+      vehiclePos: () => null, pedPos: () => null, trainPos: () => null, citizenPos: () => null,
+      flyPaths: () => [], dateLabel: () => 'Ano 1',
+    };
+    const dir = new Director(dw);
+    for (const type of ['road_maintenance', 'loan', 'overtourism', 'param', 'water', 'fire_out']) {
+      expect(() => dir.feature({ id: 1, type, t: 0, day: 1, x: 1200, z: 1200, mag: 0.4, text: type })).not.toThrow();
+      expect(() => { for (let k = 0; k < 30; k++) dir.update(1 / 30); }).not.toThrow();
+    }
+  });
+});
